@@ -93,7 +93,7 @@ async def upsert_organization_owner_route(
     return build_organization_response(session=session, organization=organization)
 
 
-@router.delete("/delete", status_code=204, responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"], **VALIDATION_EXCEPTION_DOC["OrganizationHasActiveDependenciesException"], **VALIDATION_EXCEPTION_DOC["OrganizationMustHaveActiveOwnerException"]})
+@router.delete("/delete", status_code=204, responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"], **VALIDATION_EXCEPTION_DOC["OrganizationHasActiveRoomsException"], **VALIDATION_EXCEPTION_DOC["OrganizationMustHaveActiveOwnerException"]})
 async def delete_organization_route(
     session: SessionDep,
     guid: Annotated[UUID, Query()],

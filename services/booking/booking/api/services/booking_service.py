@@ -67,8 +67,12 @@ from booking.exceptions.definitions.not_found_exceptions import (
 )
 from booking.exceptions.definitions.validation_exceptions import (
     BookingOrganizationRequiredException,
+    BookingPrimaryGuestDetailsMissingException,
     BookingPrimaryGuestRequiredException,
+    BookingRoomAlreadyBookedException,
+    BookingRoomOutOfServiceException,
     BookingRoomUnavailableException,
+    BookingRoomUnderMaintenanceException,
     RoomHasActiveBookingsException,
 )
 from booking.schemas.booking_schemas import (
@@ -101,12 +105,6 @@ from booking.schemas.organization_schemas import (
 )
 from booking.types.enums import BookingStatus, RoomStatus, UserType
 from booking.utils.date_utils import utc_today
-
-_ROOM_STATUS_LABELS = {
-    RoomStatus.UNDER_MAINTENANCE: "under maintenance",
-    RoomStatus.OUT_OF_SERVICE: "out of service",
-}
-
 
 # ---------------------------------------------------------------------------
 # Response builders
@@ -276,15 +274,22 @@ def _get_bookable_room_or_raise(
     Raises
     ------
     BookingRoomUnavailableException
-        If the room does not exist, belongs to another organization, or is
-        newly chosen but not available.
+        If the room does not exist or belongs to another organization.
+    BookingRoomUnderMaintenanceException
+        If the room is newly chosen and under maintenance.
+    BookingRoomOutOfServiceException
+        If the room is newly chosen and out of service.
     """
     room = get_active_room_by_guid(session=session, guid=room_guid)
     if room is None or room.organization_id != organization_id:
         raise BookingRoomUnavailableException(message="The selected room can't be booked.")
-    if room.id != current_room_id and room.status != RoomStatus.AVAILABLE:
-        raise BookingRoomUnavailableException(
-            message=f"Room {room.room_number} is {_ROOM_STATUS_LABELS[room.status]} and can't be booked."
+    if room.id != current_room_id and room.status == RoomStatus.UNDER_MAINTENANCE:
+        raise BookingRoomUnderMaintenanceException(
+            message=f"Room {room.room_number} is under maintenance and can't be booked."
+        )
+    if room.id != current_room_id and room.status == RoomStatus.OUT_OF_SERVICE:
+        raise BookingRoomOutOfServiceException(
+            message=f"Room {room.room_number} is out of service and can't be booked."
         )
     return room
 
@@ -303,7 +308,7 @@ def _ensure_room_is_free(
 
     Raises
     ------
-    BookingRoomUnavailableException
+    BookingRoomAlreadyBookedException
         If another confirmed or checked-in booking holds the room for part of the stay.
     """
     if has_overlapping_booking(
@@ -313,7 +318,7 @@ def _ensure_room_is_free(
         check_out_date=check_out_date,
         exclude_booking_id=exclude_booking_id,
     ):
-        raise BookingRoomUnavailableException(
+        raise BookingRoomAlreadyBookedException(
             message=f"Room {room.room_number} is already booked for part of these dates."
         )
 
@@ -324,15 +329,15 @@ def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
     Raises
     ------
     BookingPrimaryGuestRequiredException
-        If the primary guest is missing or lacks a phone number or an ID proof.
+        If the primary guest is missing.
+    BookingPrimaryGuestDetailsMissingException
+        If the primary guest lacks a phone number or an ID proof.
     """
     primary = payload.primary_guest
     if primary is None:
         raise BookingPrimaryGuestRequiredException(message="Add the primary guest.")
     if primary.phone is None or not primary.has_id_proof:
-        raise BookingPrimaryGuestRequiredException(
-            message="The primary guest needs a phone number and an ID proof."
-        )
+        raise BookingPrimaryGuestDetailsMissingException()
     return [
         BookingGuestEntry(data=primary, is_primary=True),
         *(BookingGuestEntry(data=guest, is_primary=False) for guest in payload.secondary_guests),

@@ -15,10 +15,16 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from booking.database.models.booking import BOOKING_MAX_NIGHTS, BOOKING_MIN_NIGHTS
 from booking.exceptions.definitions.validation_exceptions import (
+    BookingCheckedInStayLockedException,
+    BookingCheckInTooEarlyException,
+    BookingCheckInTooFarAheadException,
+    BookingCheckOutTooEarlyException,
+    BookingCompletedStayNotEndedException,
     BookingGuestCapacityExceededException,
     BookingInvalidDatesException,
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
+    BookingStayTooLongException,
 )
 from booking.schemas.booking_schemas import Occupancy, StayLike
 from booking.types.enums import BookingAction, BookingStatus
@@ -85,15 +91,19 @@ def validate_stay_dates(*, check_in_date: date, check_out_date: date, today: dat
     Raises
     ------
     BookingInvalidDatesException
-        If any rule is broken; the message names the rule.
+        If check-out is not after check-in.
+    BookingStayTooLongException
+        If the stay has more than `BOOKING_MAX_NIGHTS` nights.
+    BookingCheckInTooFarAheadException
+        If check-in is more than `BOOKING_MAX_DAYS_AHEAD` days ahead.
     """
     nights = calculate_nights(check_in_date, check_out_date)
     if nights < BOOKING_MIN_NIGHTS:
         raise BookingInvalidDatesException(message="Check-out must be after check-in.")
     if nights > BOOKING_MAX_NIGHTS:
-        raise BookingInvalidDatesException(message=f"A booking can be at most {BOOKING_MAX_NIGHTS} nights.")
+        raise BookingStayTooLongException(message=f"A booking can be at most {BOOKING_MAX_NIGHTS} nights.")
     if check_in_date > today + timedelta(days=BOOKING_MAX_DAYS_AHEAD):
-        raise BookingInvalidDatesException(message="Check-in can be at most 2 years ahead.")
+        raise BookingCheckInTooFarAheadException(message="Check-in can be at most 2 years ahead.")
 
 
 def ensure_completed_stay_has_ended(*, check_out_date: date, today: date) -> None:
@@ -101,13 +111,11 @@ def ensure_completed_stay_has_ended(*, check_out_date: date, today: date) -> Non
 
     Raises
     ------
-    BookingInvalidDatesException
+    BookingCompletedStayNotEndedException
         If the check-out date is after `today`.
     """
     if check_out_date > today:
-        raise BookingInvalidDatesException(
-            message="Only a stay whose check-out date has passed can be recorded as completed."
-        )
+        raise BookingCompletedStayNotEndedException()
 
 
 def ensure_guest_capacity(*, guest_count: int, capacity: int, room_number: str) -> None:
@@ -171,13 +179,11 @@ def resolve_check_out_date(*, check_in_date: date, check_out_date: date, today: 
 
     Raises
     ------
-    BookingInvalidStatusTransitionException
+    BookingCheckOutTooEarlyException
         If `today` is the check-in day or earlier (a stay is at least one night).
     """
     if today <= check_in_date:
-        raise BookingInvalidStatusTransitionException(
-            message="Guests can check out from the day after check-in."
-        )
+        raise BookingCheckOutTooEarlyException()
     return min(check_out_date, today)
 
 
@@ -187,12 +193,14 @@ def ensure_can_check_in(*, status: BookingStatus, check_in_date: date, today: da
     Raises
     ------
     BookingInvalidStatusTransitionException
-        If the booking is not confirmed or its check-in date has not come.
+        If the booking is not confirmed.
+    BookingCheckInTooEarlyException
+        If its check-in date has not come.
     """
     if status != BookingStatus.CONFIRMED:
         raise BookingInvalidStatusTransitionException(message="Only a confirmed booking can be checked in.")
     if not can_check_in(status=status, check_in_date=check_in_date, today=today):
-        raise BookingInvalidStatusTransitionException(message="Guests can check in from the check-in date.")
+        raise BookingCheckInTooEarlyException()
 
 
 def ensure_can_check_out(*, status: BookingStatus) -> None:
@@ -233,15 +241,14 @@ def ensure_update_allowed(
     Raises
     ------
     BookingNotEditableException
-        If the booking is checked out or cancelled, or a checked-in booking's
-        room or check-in date would change.
+        If the booking is checked out or cancelled.
+    BookingCheckedInStayLockedException
+        If a checked-in booking's room or check-in date would change.
     """
     if status in (BookingStatus.CHECKED_OUT, BookingStatus.CANCELLED):
         raise BookingNotEditableException(message="A checked-out or cancelled booking can't be changed.")
     if status == BookingStatus.CHECKED_IN and (room_changed or check_in_date_changed):
-        raise BookingNotEditableException(
-            message="The room and check-in date of a checked-in booking can't be changed."
-        )
+        raise BookingCheckedInStayLockedException()
 
 
 def allowed_actions(*, status: BookingStatus, check_in_date: date, today: date) -> list[BookingAction]:

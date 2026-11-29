@@ -308,3 +308,171 @@ class RoomHasActiveBookingsException(BaseException):
         message: str = "This room has active bookings and can't be deleted."
     ) -> None:
         super().__init__(ErrorCodes.ROOM_HAS_ACTIVE_BOOKINGS, message)
+
+
+class BookingRoomUnderMaintenanceException(BaseException):
+    """
+    Raised when the newly chosen room of a booking is under maintenance.
+    """
+
+    def __init__(
+        self,
+        message: str = "The room is under maintenance and can't be booked."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_ROOM_UNDER_MAINTENANCE, message)
+
+
+class BookingRoomOutOfServiceException(BaseException):
+    """
+    Raised when the newly chosen room of a booking is out of service.
+    """
+
+    def __init__(
+        self,
+        message: str = "The room is out of service and can't be booked."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_ROOM_OUT_OF_SERVICE, message)
+
+
+class BookingRoomAlreadyBookedException(BaseException):
+    """
+    Raised when another confirmed or checked-in booking holds the room for part of the stay.
+    """
+
+    def __init__(
+        self,
+        message: str = "The room is already booked for part of these dates."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_ROOM_ALREADY_BOOKED, message)
+
+
+class BookingStayTooLongException(BaseException):
+    """
+    Raised when the stay has more nights than a booking allows.
+    """
+
+    def __init__(
+        self,
+        message: str = "The stay is longer than a booking allows."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_STAY_TOO_LONG, message)
+
+
+class BookingCheckInTooFarAheadException(BaseException):
+    """
+    Raised when the check-in date is further ahead than bookings are accepted.
+    """
+
+    def __init__(
+        self,
+        message: str = "The check-in date is too far ahead."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_CHECK_IN_TOO_FAR_AHEAD, message)
+
+
+class BookingCompletedStayNotEndedException(BaseException):
+    """
+    Raised when a stay recorded as completed has a check-out date after today.
+    """
+
+    def __init__(
+        self,
+        message: str = "Only a stay whose check-out date has passed can be recorded as completed."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_COMPLETED_STAY_NOT_ENDED, message)
+
+
+class BookingPrimaryGuestDetailsMissingException(BaseException):
+    """
+    Raised when the primary guest has no phone number or no ID proof.
+    """
+
+    def __init__(
+        self,
+        message: str = "The primary guest needs a phone number and an ID proof."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_PRIMARY_GUEST_DETAILS_MISSING, message)
+
+
+class BookingCheckInTooEarlyException(BaseException):
+    """
+    Raised when a confirmed booking is checked in before its check-in date.
+    """
+
+    def __init__(
+        self,
+        message: str = "Guests can check in from the check-in date."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_CHECK_IN_TOO_EARLY, message)
+
+
+class BookingCheckOutTooEarlyException(BaseException):
+    """
+    Raised when a checked-in booking is checked out on or before its check-in date.
+    """
+
+    def __init__(
+        self,
+        message: str = "Guests can check out from the day after check-in."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_CHECK_OUT_TOO_EARLY, message)
+
+
+class BookingCheckedInStayLockedException(BaseException):
+    """
+    Raised when an update changes the room or check-in date of a checked-in booking.
+    """
+
+    def __init__(
+        self,
+        message: str = "The room and check-in date of a checked-in booking can't be changed."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_CHECKED_IN_STAY_LOCKED, message)
+
+
+class CurrencyUnitNumericCodeAlreadyExistsException(BaseException):
+    """
+    Raised when another active currency unit already uses the numeric code.
+    """
+
+    def __init__(
+        self,
+        message: str = "A currency unit with this numeric code already exists."
+    ) -> None:
+        super().__init__(ErrorCodes.CURRENCY_UNIT_NUMERIC_CODE_ALREADY_EXISTS, message)
+
+
+class RoomAmenityNameUsedByDefaultException(BaseException):
+    """
+    Raised when a custom room amenity uses the name of a default room amenity.
+    """
+
+    def __init__(
+        self,
+        message: str = "A default room amenity with this name already exists."
+    ) -> None:
+        super().__init__(ErrorCodes.ROOM_AMENITY_NAME_USED_BY_DEFAULT, message)
+
+
+class OrganizationHasActiveRoomsException(BaseException):
+    """
+    Raised when attempting to delete an organization that still has active rooms.
+    """
+
+    def __init__(
+        self,
+        message: str = "Cannot delete an organization that still has active rooms."
+    ) -> None:
+        super().__init__(ErrorCodes.ORGANIZATION_HAS_ACTIVE_ROOMS, message)
+
+
+class OrganizationHasActiveRoomTypesException(BaseException):
+    """
+    Raised when attempting to delete an organization that still has active room types.
+    """
+
+    def __init__(
+        self,
+        message: str = "Cannot delete an organization that still has active room types."
+    ) -> None:
+        super().__init__(ErrorCodes.ORGANIZATION_HAS_ACTIVE_ROOM_TYPES, message)

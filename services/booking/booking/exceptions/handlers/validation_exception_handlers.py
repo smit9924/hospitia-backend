@@ -3,22 +3,36 @@ from fastapi.responses import JSONResponse
 
 from booking.exceptions.definitions.validation_exceptions import (
     ActiveOrganizationRequiredException,
+    BookingCheckedInStayLockedException,
+    BookingCheckInTooEarlyException,
+    BookingCheckInTooFarAheadException,
+    BookingCheckOutTooEarlyException,
+    BookingCompletedStayNotEndedException,
     BookingGuestCapacityExceededException,
     BookingInvalidDatesException,
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
     BookingOrganizationRequiredException,
+    BookingPrimaryGuestDetailsMissingException,
     BookingPrimaryGuestRequiredException,
+    BookingRoomAlreadyBookedException,
+    BookingRoomOutOfServiceException,
     BookingRoomUnavailableException,
+    BookingRoomUnderMaintenanceException,
+    BookingStayTooLongException,
     CurrencyUnitAlreadyExistsException,
     CurrencyUnitInUseException,
+    CurrencyUnitNumericCodeAlreadyExistsException,
     OrganizationHasActiveDependenciesException,
+    OrganizationHasActiveRoomsException,
+    OrganizationHasActiveRoomTypesException,
     OrganizationMustHaveActiveOwnerException,
     OrganizationTypeAlreadyExistsException,
     OrganizationTypeHasActiveOrganizationsException,
     RoomAlreadyExistsException,
     RoomAmenityAlreadyExistsException,
     RoomAmenityInUseException,
+    RoomAmenityNameUsedByDefaultException,
     RoomHasActiveBookingsException,
     RoomOrganizationRequiredException,
     RoomTypeAlreadyExistsException,
@@ -830,6 +844,510 @@ def room_has_active_bookings_exception_handler(
     _request : Request
         The incoming FastAPI request object.
     exc : RoomHasActiveBookingsException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_room_under_maintenance_exception_handler(
+    _request: Request,
+    exc: BookingRoomUnderMaintenanceException,
+) -> JSONResponse:
+    """
+    Handle booking room under maintenance exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when the newly chosen room of a booking is under maintenance.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingRoomUnderMaintenanceException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_room_out_of_service_exception_handler(
+    _request: Request,
+    exc: BookingRoomOutOfServiceException,
+) -> JSONResponse:
+    """
+    Handle booking room out of service exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when the newly chosen room of a booking is out of service.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingRoomOutOfServiceException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_room_already_booked_exception_handler(
+    _request: Request,
+    exc: BookingRoomAlreadyBookedException,
+) -> JSONResponse:
+    """
+    Handle booking room already booked exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when another confirmed or checked-in booking holds the room for part of the stay.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingRoomAlreadyBookedException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_stay_too_long_exception_handler(
+    _request: Request,
+    exc: BookingStayTooLongException,
+) -> JSONResponse:
+    """
+    Handle booking stay too long exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when the stay has more nights than a booking allows.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingStayTooLongException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_check_in_too_far_ahead_exception_handler(
+    _request: Request,
+    exc: BookingCheckInTooFarAheadException,
+) -> JSONResponse:
+    """
+    Handle booking check in too far ahead exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when the check-in date is further ahead than bookings are accepted.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCheckInTooFarAheadException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_completed_stay_not_ended_exception_handler(
+    _request: Request,
+    exc: BookingCompletedStayNotEndedException,
+) -> JSONResponse:
+    """
+    Handle booking completed stay not ended exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a stay recorded as completed has a check-out date after today.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCompletedStayNotEndedException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_primary_guest_details_missing_exception_handler(
+    _request: Request,
+    exc: BookingPrimaryGuestDetailsMissingException,
+) -> JSONResponse:
+    """
+    Handle booking primary guest details missing exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when the primary guest has no phone number or no ID proof.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingPrimaryGuestDetailsMissingException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_check_in_too_early_exception_handler(
+    _request: Request,
+    exc: BookingCheckInTooEarlyException,
+) -> JSONResponse:
+    """
+    Handle booking check in too early exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a confirmed booking is checked in before its check-in date.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCheckInTooEarlyException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_check_out_too_early_exception_handler(
+    _request: Request,
+    exc: BookingCheckOutTooEarlyException,
+) -> JSONResponse:
+    """
+    Handle booking check out too early exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a checked-in booking is checked out on or before its check-in date.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCheckOutTooEarlyException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_checked_in_stay_locked_exception_handler(
+    _request: Request,
+    exc: BookingCheckedInStayLockedException,
+) -> JSONResponse:
+    """
+    Handle booking checked in stay locked exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when an update changes the room or check-in date of a checked-in booking.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCheckedInStayLockedException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def currency_unit_numeric_code_already_exists_exception_handler(
+    _request: Request,
+    exc: CurrencyUnitNumericCodeAlreadyExistsException,
+) -> JSONResponse:
+    """
+    Handle currency unit numeric code already exists exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when another active currency unit already uses the numeric code.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : CurrencyUnitNumericCodeAlreadyExistsException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def room_amenity_name_used_by_default_exception_handler(
+    _request: Request,
+    exc: RoomAmenityNameUsedByDefaultException,
+) -> JSONResponse:
+    """
+    Handle room amenity name used by default exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a custom room amenity uses the name of a default room amenity.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : RoomAmenityNameUsedByDefaultException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def organization_has_active_rooms_exception_handler(
+    _request: Request,
+    exc: OrganizationHasActiveRoomsException,
+) -> JSONResponse:
+    """
+    Handle organization has active rooms exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when attempting to delete an organization that still has active rooms.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : OrganizationHasActiveRoomsException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def organization_has_active_room_types_exception_handler(
+    _request: Request,
+    exc: OrganizationHasActiveRoomTypesException,
+) -> JSONResponse:
+    """
+    Handle organization has active room types exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when attempting to delete an organization that still has active room types.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : OrganizationHasActiveRoomTypesException
         Exception describing the error.
 
     Returns
