@@ -13,7 +13,7 @@ secondary guests, never more than the room's capacity.
 
 Lifecycle: confirmed -> checked in -> checked out, or confirmed ->
 cancelled. A room never holds two confirmed or checked-in bookings for
-overlapping stays. The pure rules live in `booking_rules`; this module
+overlapping stays. The pure rules live in `booking_rules_service`; this module
 applies them with the repositories and sends the guest emails after each
 committed change.
 """
@@ -46,7 +46,7 @@ from booking.api.repositories.guest_repository import (
 )
 from booking.api.repositories.room_repository import get_active_room_by_guid
 from booking.api.repositories.user_repository import get_user_replica_by_id
-from booking.api.services import booking_rules
+from booking.api.services import booking_rules_service
 from booking.api.services.booking_notification_service import (
     BookingStaySnapshot,
     send_booking_cancelled_email,
@@ -100,6 +100,7 @@ from booking.schemas.organization_schemas import (
     OrganizationScopedActor,
 )
 from booking.types.enums import BookingStatus, RoomStatus, UserType
+from booking.utils.date_utils import utc_today
 
 _ROOM_STATUS_LABELS = {
     RoomStatus.UNDER_MAINTENANCE: "under maintenance",
@@ -137,7 +138,7 @@ def _to_guest_response(guest: GuestDetail, *, mask_id_proof: bool) -> BookingGue
     """Build a guest response, masking the ID proof number when asked."""
     response = BookingGuestResponse.model_validate(guest, from_attributes=True)
     if mask_id_proof:
-        response.id_proof_number = booking_rules.mask_id_proof_number(guest.id_proof_number)
+        response.id_proof_number = booking_rules_service.mask_id_proof_number(guest.id_proof_number)
     return response
 
 
@@ -159,7 +160,7 @@ def _summary_fields(booking: Booking, today: date) -> dict[str, object]:
         "booked_by": _to_user_reference(booking.booker),
         "booked_by_role": booking.booked_by_role,
         "created_at": booking.created_at,
-        "allowed_actions": booking_rules.allowed_actions(
+        "allowed_actions": booking_rules_service.allowed_actions(
             status=booking.status,
             check_in_date=booking.check_in_date,
             today=today,
@@ -178,7 +179,7 @@ def _to_detail_response(*, session: Session, booking: Booking) -> BookingDetailR
     """Build the booking details: everything, with guests and full ID numbers."""
     primary, secondary = _split_guests(list_booking_guests(session=session, booking_ids=[booking.id]))  # type: ignore[list-item]
     return BookingDetailResponse(
-        **_summary_fields(booking, booking_rules.utc_today()),  # type: ignore[arg-type]
+        **_summary_fields(booking, utc_today()),  # type: ignore[arg-type]
         notes=booking.notes,
         updated_at=booking.updated_at,
         checked_in_at=booking.checked_in_at,
@@ -203,7 +204,7 @@ def _to_list_item(booking: Booking, primary_guest: GuestDetail | None, today: da
             last_name=primary_guest.last_name,
             phone=primary_guest.phone,
             id_proof_type=primary_guest.id_proof_type,
-            id_proof_number=booking_rules.mask_id_proof_number(primary_guest.id_proof_number),
+            id_proof_number=booking_rules_service.mask_id_proof_number(primary_guest.id_proof_number),
         )
     return BookingListItem(**_summary_fields(booking, today), primary_guest=primary_summary)  # type: ignore[arg-type]
 
@@ -343,8 +344,8 @@ def _apply_price(*, booking: Booking, room: Room, refresh_rate: bool) -> None:
     if refresh_rate:
         booking.cost_per_night = room.room_type.cost_per_night
         booking.currency_unit_id = room.room_type.currency_unit_id
-    booking.nights = booking_rules.calculate_nights(booking.check_in_date, booking.check_out_date)
-    booking.total_amount = booking_rules.calculate_total_amount(booking.nights, booking.cost_per_night)
+    booking.nights = booking_rules_service.calculate_nights(booking.check_in_date, booking.check_out_date)
+    booking.total_amount = booking_rules_service.calculate_total_amount(booking.nights, booking.cost_per_night)
 
 
 def _get_actor_role(*, session: Session, actor: OrganizationScopedActor) -> UserType:
@@ -407,19 +408,19 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
     BookingGuestCapacityExceededException
         If the guests do not fit the room.
     """
-    today = booking_rules.utc_today()
+    today = utc_today()
     organization_id = _resolve_organization_id(
         session=session,
         actor=actor,
         organization_guid=payload.organization_guid,
     )
-    booking_rules.validate_stay_dates(
+    booking_rules_service.validate_stay_dates(
         check_in_date=payload.check_in_date,
         check_out_date=payload.check_out_date,
         today=today,
     )
     if payload.record_as_completed_stay:
-        booking_rules.ensure_completed_stay_has_ended(check_out_date=payload.check_out_date, today=today)
+        booking_rules_service.ensure_completed_stay_has_ended(check_out_date=payload.check_out_date, today=today)
     room = _get_bookable_room_or_raise(
         session=session,
         room_guid=payload.room_guid,
@@ -427,14 +428,14 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         current_room_id=None,
     )
     guests = _build_guest_entries(payload)
-    booking_rules.ensure_guest_capacity(
+    booking_rules_service.ensure_guest_capacity(
         guest_count=len(guests),
         capacity=room.room_type.capacity,
         room_number=room.room_number,
     )
-    nights = booking_rules.calculate_nights(payload.check_in_date, payload.check_out_date)
+    nights = booking_rules_service.calculate_nights(payload.check_in_date, payload.check_out_date)
     booking = Booking(
-        reference=booking_rules.format_booking_reference(
+        reference=booking_rules_service.format_booking_reference(
             _now().year, next_booking_reference_number(session=session)
         ),
         organization_id=organization_id,
@@ -447,7 +448,7 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         guest_count=len(guests),
         notes=payload.notes,
         cost_per_night=room.room_type.cost_per_night,
-        total_amount=booking_rules.calculate_total_amount(nights, room.room_type.cost_per_night),
+        total_amount=booking_rules_service.calculate_total_amount(nights, room.room_type.cost_per_night),
         currency_unit_id=room.room_type.currency_unit_id,
         created_by=actor.user_id,  # type: ignore[call-arg]
         updated_by=actor.user_id,  # type: ignore[call-arg]
@@ -521,18 +522,18 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
     room_changed = room.id != booking.room_id
     check_in_changed = payload.check_in_date != booking.check_in_date
     dates_changed = check_in_changed or payload.check_out_date != booking.check_out_date
-    booking_rules.ensure_update_allowed(
+    booking_rules_service.ensure_update_allowed(
         status=booking.status,
         room_changed=room_changed,
         check_in_date_changed=check_in_changed,
     )
-    booking_rules.validate_stay_dates(
+    booking_rules_service.validate_stay_dates(
         check_in_date=payload.check_in_date,
         check_out_date=payload.check_out_date,
-        today=booking_rules.utc_today(),
+        today=utc_today(),
     )
     guests = _build_guest_entries(payload)
-    booking_rules.ensure_guest_capacity(
+    booking_rules_service.ensure_guest_capacity(
         guest_count=len(guests),
         capacity=room.room_type.capacity,
         room_number=room.room_number,
@@ -608,7 +609,7 @@ def list_bookings(*, session: Session, actor: OrganizationScopedActor, query: Bo
         for mapping in list_booking_guests(session=session, booking_ids=[b.id for b in bookings])  # type: ignore[misc]
         if mapping.is_primary
     }
-    today = booking_rules.utc_today()
+    today = utc_today()
     return BookingListResponse(
         items=[_to_list_item(booking, primary_by_booking.get(booking.id), today) for booking in bookings],  # type: ignore[arg-type]
         total_count=total_count,
@@ -645,10 +646,10 @@ def list_available_rooms(
             actor=actor,
             organization_guid=query.organization_guid,
         )
-    booking_rules.validate_stay_dates(
+    booking_rules_service.validate_stay_dates(
         check_in_date=query.check_in_date,
         check_out_date=query.check_out_date,
-        today=booking_rules.utc_today(),
+        today=utc_today(),
     )
     rooms = list_available_rooms_repo(
         session=session,
@@ -685,10 +686,10 @@ def check_in_booking(*, session: Session, actor: OrganizationScopedActor, payloa
         If the booking is not confirmed or its check-in date has not come.
     """
     booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
-    booking_rules.ensure_can_check_in(
+    booking_rules_service.ensure_can_check_in(
         status=booking.status,
         check_in_date=booking.check_in_date,
-        today=booking_rules.utc_today(),
+        today=utc_today(),
     )
     booking.status = BookingStatus.CHECKED_IN
     booking.checked_in_at = _now()
@@ -711,11 +712,11 @@ def check_out_booking(*, session: Session, actor: OrganizationScopedActor, paylo
         If the booking is not checked in, or today is its check-in day.
     """
     booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
-    booking_rules.ensure_can_check_out(status=booking.status)
-    check_out_date = booking_rules.resolve_check_out_date(
+    booking_rules_service.ensure_can_check_out(status=booking.status)
+    check_out_date = booking_rules_service.resolve_check_out_date(
         check_in_date=booking.check_in_date,
         check_out_date=booking.check_out_date,
-        today=booking_rules.utc_today(),
+        today=utc_today(),
     )
     if check_out_date != booking.check_out_date:
         booking.check_out_date = check_out_date
@@ -738,7 +739,7 @@ def cancel_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         If the booking is not confirmed.
     """
     booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
-    booking_rules.ensure_can_cancel(status=booking.status)
+    booking_rules_service.ensure_can_cancel(status=booking.status)
     booking.status = BookingStatus.CANCELLED
     booking.cancelled_at = _now()
     booking.cancelled_by = actor.user_id
@@ -759,7 +760,7 @@ def get_today_summary(
     arrivals, departures, in_house = count_today(
         session=session,
         organization_id=get_member_active_organization_id(actor),
-        on_date=query.on_date or booking_rules.utc_today(),
+        on_date=query.on_date or utc_today(),
     )
     return BookingTodaySummaryResponse(arrivals=arrivals, departures=departures, in_house=in_house)
 
@@ -788,7 +789,7 @@ def get_room_occupancies(*, session: Session, organization_id: int, on_date: dat
     occupancies = {
         room_id: occupancy
         for room_id, bookings in bookings_by_room.items()
-        if (occupancy := booking_rules.find_occupancy(bookings, on_date)) is not None
+        if (occupancy := booking_rules_service.find_occupancy(bookings, on_date)) is not None
     }
     primary_names = {
         mapping.booking_id: f"{mapping.guest.first_name} {mapping.guest.last_name}"

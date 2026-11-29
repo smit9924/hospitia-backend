@@ -62,7 +62,7 @@ managers work in their active organization; admins pass `organizationGuid`.
 | `GET` | `/room/floor-overview?onDate=` | Owner, Manager | Each room also carries the booking occupying it that day. |
 
 - The pure rules (dates, price, capacity, transitions, masking, occupancy) live in
-  `booking.api.services.booking_rules`; `booking_service` applies them.
+  `booking.api.services.booking_rules_service`; `booking_service` applies them.
 - A room never holds two confirmed or checked-in bookings for overlapping stays:
   the overlap check and the save run under the room's row lock
   (`booking_repository.room_booking_lock`).

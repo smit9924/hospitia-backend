@@ -381,7 +381,7 @@ def list_bookings_around_date(*, session: Session, organization_id: int, on_date
     """List the organization's active bookings that may occupy a room on a date.
 
     Returns every confirmed or checked-in booking whose stay includes the
-    date or ends on it; `booking_rules.find_occupancy` decides which one
+    date or ends on it; `booking_rules_service.find_occupancy` decides which one
     occupies each room.
 
     Parameters

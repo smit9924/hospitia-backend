@@ -10,10 +10,8 @@ check-out date, so one guest can leave and the next arrive on the same day.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Protocol
 
 from booking.database.models.booking import BOOKING_MAX_NIGHTS, BOOKING_MIN_NIGHTS
 from booking.exceptions.definitions.validation_exceptions import (
@@ -22,6 +20,7 @@ from booking.exceptions.definitions.validation_exceptions import (
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
 )
+from booking.schemas.booking_schemas import Occupancy, StayLike
 from booking.types.enums import BookingAction, BookingStatus
 
 # How far ahead a stay may start.
@@ -40,39 +39,6 @@ ID_PROOF_VISIBLE_CHARACTERS = 4
 MASK_CHARACTER = "•"
 
 _CENT = Decimal("0.01")
-
-
-class StayLike(Protocol):
-    """The booking attributes the occupancy rules read."""
-
-    status: BookingStatus
-    check_in_date: date
-    check_out_date: date
-
-
-@dataclass(frozen=True)
-class Occupancy[T: StayLike]:
-    """
-    The booking that occupies a room on a date.
-
-    Attributes
-    ----------
-    booking : T
-        The occupying booking.
-    is_arriving : bool
-        A confirmed booking checks in on the date.
-    is_departing : bool
-        A checked-in booking checks out on the date.
-    """
-
-    booking: T
-    is_arriving: bool
-    is_departing: bool
-
-
-def utc_today() -> date:
-    """Return today's date in UTC, the server's reference date."""
-    return datetime.now(UTC).date()
 
 
 def format_booking_reference(year: int, number: int) -> str:
@@ -163,9 +129,8 @@ def ensure_guest_capacity(*, guest_count: int, capacity: int, room_number: str) 
     """
     if guest_count > capacity:
         extra = guest_count - capacity
-        noun = "guest" if extra == 1 else "guests"
         raise BookingGuestCapacityExceededException(
-            message=f"Room {room_number} fits {capacity} guests. Remove {extra} {noun} or choose a larger room."
+            message=f"Room {room_number} fits {capacity} guest(s). Remove {extra} guest(s) or choose a larger room."
         )
 
 
@@ -357,7 +322,6 @@ def find_occupancy[T: StayLike](bookings: Sequence[T], on_date: date) -> Occupan
 __all__ = [
     "ACTIVE_BOOKING_STATUSES",
     "BOOKING_MAX_DAYS_AHEAD",
-    "Occupancy",
     "allowed_actions",
     "calculate_nights",
     "calculate_total_amount",
@@ -374,6 +338,5 @@ __all__ = [
     "is_occupying",
     "mask_id_proof_number",
     "resolve_check_out_date",
-    "utc_today",
     "validate_stay_dates",
 ]

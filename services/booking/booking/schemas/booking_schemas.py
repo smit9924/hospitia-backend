@@ -1,6 +1,7 @@
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID
 
 from pydantic import (
@@ -378,5 +379,33 @@ class RoomOccupancy(BaseSchema):
     primary_guest_name: str | None
     check_in_date: date
     check_out_date: date
+    is_arriving: bool
+    is_departing: bool
+
+
+class StayLike(Protocol):
+    """The booking attributes the occupancy rules read."""
+
+    status: BookingStatus
+    check_in_date: date
+    check_out_date: date
+
+
+@dataclass(frozen=True)
+class Occupancy[T: StayLike]:
+    """
+    The booking that occupies a room on a date.
+
+    Attributes
+    ----------
+    booking : T
+        The occupying booking.
+    is_arriving : bool
+        A confirmed booking checks in on the date.
+    is_departing : bool
+        A checked-in booking checks out on the date.
+    """
+
+    booking: T
     is_arriving: bool
     is_departing: bool

@@ -40,7 +40,6 @@ from booking.api.repositories.room_repository import (
     update_room_status as update_room_status_repo,
 )
 from booking.api.repositories.room_type_repository import get_active_room_type_by_guid
-from booking.api.services.booking_rules import utc_today
 from booking.api.services.booking_service import (
     ensure_room_has_no_active_bookings,
     get_room_occupancies,
@@ -72,6 +71,7 @@ from booking.schemas.room_schemas import (
     RoomUpdateRequest,
 )
 from booking.schemas.room_type_schemas import RoomTypeOption
+from booking.utils.date_utils import utc_today
 
 
 def _to_room_response(room: Room) -> RoomResponse:
