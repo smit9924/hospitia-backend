@@ -67,9 +67,9 @@ managers work in their active organization; admins pass `organizationGuid`.
   the overlap check and the save run under the room's row lock
   (`booking_repository.room_booking_lock`).
 - Confirmation, update and cancellation emails go to the primary guest through
-  the notification service. They are published by `BackgroundPublisher`
-  (`booking.messaging.background_publisher`) after the response, so a broker
-  outage never slows or fails a booking.
+  the notification service. They are published directly with `get_mq_client()`
+  after the change is committed; a failed publish is logged and never fails
+  the booking.
 - A room with confirmed or checked-in bookings can't be deleted.
 
 ## Tests

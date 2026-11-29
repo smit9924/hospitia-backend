@@ -1,26 +1,28 @@
 """
 Booking emails to the primary guest.
 
-Messages go to the notification service through the MQ abstraction once
-the booking change is committed. Emails are informative, so they are handed
-to the background publisher: the request never waits for the broker, and a
-failed publish is only logged (with the booking reference, never guest
-data); it never fails or undoes the booking operation.
+Messages are published to the notification service through the MQ
+abstraction once the booking change is committed. Emails are informative, so
+a failed publish is only logged (with the booking reference, never guest
+data); it never fails or undoes the committed booking operation.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import date
 
 from booking.core.config import settings
 from booking.database.models.booking import Booking
 from booking.database.models.guest_detail import GuestDetail
-from booking.messaging.background_publisher import get_background_publisher
+from booking.messaging.general import get_mq_client
 from booking.schemas.mq_schemas import (
     MqBookingCancelledEmailMessage,
     MqBookingConfirmedEmailMessage,
     MqBookingEmailMessage,
     MqBookingUpdatedEmailMessage,
 )
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -69,12 +71,22 @@ def _common_fields(*, booking: Booking, primary_guest: GuestDetail, subject: str
 
 
 def _publish(*, queue: str, message: MqBookingEmailMessage) -> None:
-    """Hand a booking email to the background publisher; the request never waits for the broker."""
-    get_background_publisher().submit(
-        destination=queue,
-        message=message,
-        log_label=f"booking_reference={message.booking_reference}",
-    )
+    """Publish a booking email to the notification service queue.
+
+    The booking change is already committed, so a publish failure is logged
+    and never turns the booking operation into an error.
+    """
+    try:
+        mq_client = get_mq_client()
+        mq_client.publish(queue, message)
+    except Exception:
+        log.warning(
+            "Booking email not queued booking_reference=%s queue=%s",
+            message.booking_reference,
+            queue,
+        )
+        return
+    log.info("Booking email queued booking_reference=%s queue=%s", message.booking_reference, queue)
 
 
 def send_booking_confirmed_email(*, booking: Booking, primary_guest: GuestDetail | None) -> None:
