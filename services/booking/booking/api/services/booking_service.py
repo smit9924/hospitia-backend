@@ -48,7 +48,6 @@ from booking.api.repositories.room_repository import get_active_room_by_guid
 from booking.api.repositories.user_repository import get_user_replica_by_id
 from booking.api.services import booking_rules_service
 from booking.api.services.booking_notification_service import (
-    BookingStaySnapshot,
     send_booking_cancelled_email,
     send_booking_confirmed_email,
     send_booking_updated_email,
@@ -87,6 +86,7 @@ from booking.schemas.booking_schemas import (
     BookingRoomReference,
     BookingRoomTypeReference,
     BookingStayInput,
+    BookingStaySnapshot,
     BookingTodayQueryParams,
     BookingTodaySummaryResponse,
     BookingTransitionRequest,

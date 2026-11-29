@@ -8,13 +8,12 @@ data); it never fails or undoes the committed booking operation.
 """
 
 import logging
-from dataclasses import dataclass
-from datetime import date
 
 from booking.core.config import settings
 from booking.database.models.booking import Booking
 from booking.database.models.guest_detail import GuestDetail
 from booking.messaging.general import get_mq_client
+from booking.schemas.booking_schemas import BookingStaySnapshot
 from booking.schemas.mq_schemas import (
     MqBookingCancelledEmailMessage,
     MqBookingConfirmedEmailMessage,
@@ -23,32 +22,6 @@ from booking.schemas.mq_schemas import (
 )
 
 log = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class BookingStaySnapshot:
-    """
-    A booking's room and dates before an update, for the update email.
-
-    Attributes
-    ----------
-    room_number : str
-    check_in_date : date
-    check_out_date : date
-    """
-
-    room_number: str
-    check_in_date: date
-    check_out_date: date
-
-    @classmethod
-    def of(cls, booking: Booking) -> "BookingStaySnapshot":
-        """Capture the booking's current room and dates."""
-        return cls(
-            room_number=booking.room.room_number,
-            check_in_date=booking.check_in_date,
-            check_out_date=booking.check_out_date,
-        )
 
 
 def _common_fields(*, booking: Booking, primary_guest: GuestDetail, subject: str) -> dict[str, object]:
@@ -157,7 +130,6 @@ def send_booking_cancelled_email(*, booking: Booking, primary_guest: GuestDetail
 
 
 __all__ = [
-    "BookingStaySnapshot",
     "send_booking_cancelled_email",
     "send_booking_confirmed_email",
     "send_booking_updated_email",

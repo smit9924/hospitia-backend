@@ -15,6 +15,7 @@ from pydantic import (
 from booking.database.models.booking import (
     BOOKING_CANCELLATION_REASON_MAX_LENGTH,
     BOOKING_NOTES_MAX_LENGTH,
+    Booking,
 )
 from booking.database.models.guest_detail import (
     GUEST_ADDRESS_MAX_LENGTH,
@@ -409,3 +410,29 @@ class Occupancy[T: StayLike]:
     booking: T
     is_arriving: bool
     is_departing: bool
+
+
+@dataclass(frozen=True)
+class BookingStaySnapshot:
+    """
+    A booking's room and dates before an update, for the update email.
+
+    Attributes
+    ----------
+    room_number : str
+    check_in_date : date
+    check_out_date : date
+    """
+
+    room_number: str
+    check_in_date: date
+    check_out_date: date
+
+    @classmethod
+    def of(cls, booking: Booking) -> "BookingStaySnapshot":
+        """Capture the booking's current room and dates."""
+        return cls(
+            room_number=booking.room.room_number,
+            check_in_date=booking.check_in_date,
+            check_out_date=booking.check_out_date,
+        )
