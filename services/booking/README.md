@@ -71,12 +71,3 @@ managers work in their active organization; admins pass `organizationGuid`.
   after the change is committed; a failed publish is logged and never fails
   the booking.
 - A room with confirmed or checked-in bookings can't be deleted.
-
-## Tests
-
-```bash
-uv run pytest
-```
-
-Tests need no running Postgres or RabbitMQ. The booking rules and request
-schemas are covered in `tests/`.
