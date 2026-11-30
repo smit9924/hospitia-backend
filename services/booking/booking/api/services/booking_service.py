@@ -326,6 +326,9 @@ def _ensure_room_is_free(
 def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
     """Turn the request's guests into the ordered list to save (primary guest first).
 
+    Secondary guests linked to the primary guest's address get a copy of it,
+    so they always match the primary guest, whatever address was sent.
+
     Raises
     ------
     BookingPrimaryGuestRequiredException
@@ -338,9 +341,13 @@ def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
         raise BookingPrimaryGuestRequiredException(message="Add the primary guest.")
     if primary.phone is None or not primary.has_id_proof:
         raise BookingPrimaryGuestDetailsMissingException()
+    secondary_guests = [
+        guest.model_copy(update={"address": primary.address}) if guest.address_same_as_primary else guest
+        for guest in payload.secondary_guests
+    ]
     return [
         BookingGuestEntry(data=primary, is_primary=True),
-        *(BookingGuestEntry(data=guest, is_primary=False) for guest in payload.secondary_guests),
+        *(BookingGuestEntry(data=guest, is_primary=False) for guest in secondary_guests),
     ]
 
 

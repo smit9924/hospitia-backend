@@ -121,7 +121,8 @@ def upgrade() -> None:
         sa.Column("email", sa.String(length=255), nullable=True),
         sa.Column("id_proof_type", sa.String(length=30), nullable=True),
         sa.Column("id_proof_number", sa.String(length=50), nullable=True),
-        sa.Column("address", sa.String(length=500), nullable=True),
+        sa.Column("address", sa.String(length=500), nullable=False),
+        sa.Column("address_same_as_primary", sa.Boolean(), nullable=False),
         sa.Column("nationality", sa.String(length=100), nullable=True),
         *_audit_columns(),
         sa.CheckConstraint(

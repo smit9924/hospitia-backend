@@ -64,7 +64,8 @@ def _apply_guest_fields(guest: GuestDetail, data: BookingGuestInput) -> None:
     guest.email = str(data.email) if data.email is not None else None
     guest.id_proof_type = data.id_proof_type
     guest.id_proof_number = data.id_proof_number
-    guest.address = data.address
+    guest.address = data.address  # type: ignore[assignment]  # set for every guest by the booking service
+    guest.address_same_as_primary = data.address_same_as_primary
     guest.nationality = data.nationality
 
 

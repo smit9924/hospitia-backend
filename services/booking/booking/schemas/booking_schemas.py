@@ -72,6 +72,10 @@ class BookingGuestInput(BaseSchema):
     keeps its identity; leave it out for a new guest. Phone and ID proof are
     optional here; the primary guest must have both (checked by the
     service). ID proof type and number are given together or not at all.
+
+    The address is required unless `address_same_as_primary` is set: a
+    secondary guest linked to the primary guest's address gets a copy of it
+    from the service, and any address sent for it is ignored.
     """
 
     guid: UUID | None = None
@@ -111,17 +115,20 @@ class BookingGuestInput(BaseSchema):
         BeforeValidator(blank_text_to_none),
     ] = None
     address: _GuestAddress = None  # type: ignore[valid-type]
+    address_same_as_primary: bool = False
     nationality: _GuestNationality = None  # type: ignore[valid-type]
 
     @model_validator(mode="after")
     def check_guest(self) -> Self:
-        """Check the date of birth and that ID proof type and number come together."""
+        """Check the date of birth, that ID proof type and number come together, and the address."""
         today = date.today()
         oldest_birth_date = today - timedelta(days=round(GUEST_MAX_AGE_YEARS * 365.25))
         if not oldest_birth_date <= self.date_of_birth <= today:
             raise ValueError("Enter a valid date of birth.")
         if (self.id_proof_type is None) != (self.id_proof_number is None):
             raise ValueError("Enter both the ID proof type and number, or neither.")
+        if self.address is None and not self.address_same_as_primary:
+            raise ValueError("Enter the address.")
         return self
 
     @property
@@ -144,6 +151,13 @@ class BookingStayInput(BaseSchema):
     notes: _BookingNotes = None  # type: ignore[valid-type]
     primary_guest: BookingGuestInput | None = None
     secondary_guests: list[BookingGuestInput] = Field(default_factory=list, max_length=ROOM_TYPE_MAX_CAPACITY - 1)
+
+    @model_validator(mode="after")
+    def check_primary_guest_address(self) -> Self:
+        """The primary guest has its own address; only secondary guests can be linked to it."""
+        if self.primary_guest is not None and self.primary_guest.address_same_as_primary:
+            raise ValueError("The primary guest can't use the primary guest's address.")
+        return self
 
     @property
     def guest_count(self) -> int:
@@ -229,7 +243,8 @@ class BookingGuestResponse(BaseSchema):
     email: str | None
     id_proof_type: IdProofType | None
     id_proof_number: str | None
-    address: str | None
+    address: str
+    address_same_as_primary: bool
     nationality: str | None
 
 

@@ -61,8 +61,13 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
         Kind of identity document; set together with `id_proof_number`.
     id_proof_number : str | None, optional
         Identity document number, at most 50 characters.
-    address : str | None, optional
-        Home address, at most 500 characters.
+    address : str
+        Home address, 1 to 500 characters. For a guest linked to the
+        primary guest's address, a copy of that address.
+    address_same_as_primary : bool
+        Whether this secondary guest uses the primary guest's address; the
+        booking service copies it on every save. Always false for the
+        primary guest.
     nationality : str | None, optional
         Nationality, at most 100 characters.
     created_at, updated_at, created_by, updated_by
@@ -92,7 +97,8 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
     email: str | None = Field(default=None, max_length=GUEST_EMAIL_MAX_LENGTH)
     id_proof_type: IdProofType | None = Field(default=None, sa_type=String(30))  # type: ignore[call-overload]
     id_proof_number: str | None = Field(default=None, max_length=GUEST_ID_PROOF_NUMBER_MAX_LENGTH)
-    address: str | None = Field(default=None, max_length=GUEST_ADDRESS_MAX_LENGTH)
+    address: str = Field(max_length=GUEST_ADDRESS_MAX_LENGTH, nullable=False)
+    address_same_as_primary: bool = Field(default=False, nullable=False)
     nationality: str | None = Field(default=None, max_length=GUEST_NATIONALITY_MAX_LENGTH)
 
     organization: Organization = Relationship()
