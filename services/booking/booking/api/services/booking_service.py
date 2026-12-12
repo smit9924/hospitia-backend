@@ -66,6 +66,7 @@ from booking.exceptions.definitions.not_found_exceptions import (
     UserNotFoundException,
 )
 from booking.exceptions.definitions.validation_exceptions import (
+    BookingGuestIdProofMissingException,
     BookingOrganizationRequiredException,
     BookingPrimaryGuestDetailsMissingException,
     BookingPrimaryGuestRequiredException,
@@ -335,12 +336,22 @@ def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
         If the primary guest is missing.
     BookingPrimaryGuestDetailsMissingException
         If the primary guest lacks a phone number or an ID proof.
+    BookingGuestIdProofMissingException
+        If a secondary guest aged 5 or over on the check-in date has no ID proof.
     """
     primary = payload.primary_guest
     if primary is None:
         raise BookingPrimaryGuestRequiredException(message="Add the primary guest.")
     if primary.phone is None or not primary.has_id_proof:
         raise BookingPrimaryGuestDetailsMissingException()
+    if any(
+        not guest.has_id_proof
+        and booking_rules_service.secondary_guest_needs_id_proof(
+            date_of_birth=guest.date_of_birth, check_in_date=payload.check_in_date
+        )
+        for guest in payload.secondary_guests
+    ):
+        raise BookingGuestIdProofMissingException()
     secondary_guests = [
         guest.model_copy(update={"address": primary.address}) if guest.address_same_as_primary else guest
         for guest in payload.secondary_guests
@@ -417,6 +428,8 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         If the room can't be booked or is taken for part of the stay.
     BookingPrimaryGuestRequiredException
         If the primary guest is missing or incomplete.
+    BookingGuestIdProofMissingException
+        If a secondary guest aged 5 or over on the check-in date has no ID proof.
     BookingGuestCapacityExceededException
         If the guests do not fit the room.
     """
@@ -521,6 +534,8 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         If a new room can't be booked or the room is taken for the new dates.
     BookingPrimaryGuestRequiredException
         If the primary guest is missing or incomplete.
+    BookingGuestIdProofMissingException
+        If a secondary guest aged 5 or over on the check-in date has no ID proof.
     BookingGuestCapacityExceededException
         If the guests do not fit the room.
     """

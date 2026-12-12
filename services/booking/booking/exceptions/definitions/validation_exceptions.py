@@ -394,6 +394,18 @@ class BookingPrimaryGuestDetailsMissingException(BaseException):
         super().__init__(ErrorCodes.BOOKING_PRIMARY_GUEST_DETAILS_MISSING, message)
 
 
+class BookingGuestIdProofMissingException(BaseException):
+    """
+    Raised when a secondary guest aged 5 or over on the check-in date has no ID proof.
+    """
+
+    def __init__(
+        self,
+        message: str = "Every guest aged 5 or over needs an ID proof."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_GUEST_ID_PROOF_MISSING, message)
+
+
 class BookingCheckInTooEarlyException(BaseException):
     """
     Raised when a confirmed booking is checked in before its check-in date.

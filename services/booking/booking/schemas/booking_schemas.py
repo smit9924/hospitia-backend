@@ -70,8 +70,9 @@ class BookingGuestInput(BaseSchema):
 
     `guid` identifies an existing guest of the booking being updated, so it
     keeps its identity; leave it out for a new guest. Phone and ID proof are
-    optional here; the primary guest must have both (checked by the
-    service). ID proof type and number are given together or not at all.
+    optional here; the service requires both for the primary guest, and an
+    ID proof for every secondary guest aged 5 or over on the check-in date.
+    ID proof type and number are given together or not at all.
 
     The address is required unless `address_same_as_primary` is set: a
     secondary guest linked to the primary guest's address gets a copy of it

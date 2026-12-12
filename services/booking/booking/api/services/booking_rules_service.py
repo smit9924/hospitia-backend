@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from booking.database.models.booking import BOOKING_MAX_NIGHTS, BOOKING_MIN_NIGHTS
+from booking.database.models.guest_detail import GUEST_ID_PROOF_EXEMPT_UNDER_AGE_YEARS
 from booking.exceptions.definitions.validation_exceptions import (
     BookingCheckedInStayLockedException,
     BookingCheckInTooEarlyException,
@@ -140,6 +141,50 @@ def ensure_guest_capacity(*, guest_count: int, capacity: int, room_number: str) 
         raise BookingGuestCapacityExceededException(
             message=f"Room {room_number} fits {capacity} guest(s). Remove {extra} guest(s) or choose a larger room."
         )
+
+
+def age_on(*, date_of_birth: date, on_date: date) -> int:
+    """Age in whole years on a date.
+
+    A birthday counts from the day itself; someone born on 29 February has a
+    birthday on 1 March in non-leap years.
+
+    Parameters
+    ----------
+    date_of_birth : date
+        The person's date of birth.
+    on_date : date
+        The date to measure the age on.
+
+    Returns
+    -------
+    int
+        Completed years of age on `on_date`.
+    """
+    had_birthday = (on_date.month, on_date.day) >= (date_of_birth.month, date_of_birth.day)
+    return on_date.year - date_of_birth.year - (0 if had_birthday else 1)
+
+
+def secondary_guest_needs_id_proof(*, date_of_birth: date, check_in_date: date) -> bool:
+    """Whether a secondary guest must have an ID proof.
+
+    Every secondary guest needs one except children under
+    `GUEST_ID_PROOF_EXEMPT_UNDER_AGE_YEARS` on the check-in date. The primary
+    guest always needs one, whatever their age.
+
+    Parameters
+    ----------
+    date_of_birth : date
+        The guest's date of birth.
+    check_in_date : date
+        The booking's check-in date.
+
+    Returns
+    -------
+    bool
+        True if the guest is old enough to need an ID proof.
+    """
+    return age_on(date_of_birth=date_of_birth, on_date=check_in_date) >= GUEST_ID_PROOF_EXEMPT_UNDER_AGE_YEARS
 
 
 def mask_id_proof_number(id_proof_number: str | None) -> str | None:
@@ -329,6 +374,7 @@ def find_occupancy[T: StayLike](bookings: Sequence[T], on_date: date) -> Occupan
 __all__ = [
     "ACTIVE_BOOKING_STATUSES",
     "BOOKING_MAX_DAYS_AHEAD",
+    "age_on",
     "allowed_actions",
     "calculate_nights",
     "calculate_total_amount",
@@ -345,5 +391,6 @@ __all__ = [
     "is_occupying",
     "mask_id_proof_number",
     "resolve_check_out_date",
+    "secondary_guest_needs_id_proof",
     "validate_stay_dates",
 ]

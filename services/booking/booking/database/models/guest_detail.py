@@ -22,6 +22,8 @@ GUEST_ID_PROOF_NUMBER_PATTERN = r"^[A-Za-z0-9 /-]+$"
 GUEST_ADDRESS_MAX_LENGTH = 500
 GUEST_NATIONALITY_MAX_LENGTH = 100
 GUEST_MAX_AGE_YEARS = 120
+# Secondary guests younger than this on the check-in date may skip the ID proof.
+GUEST_ID_PROOF_EXEMPT_UNDER_AGE_YEARS = 5
 
 _GENDER_VALUES = ", ".join(f"'{gender.value}'" for gender in Gender)
 _ID_PROOF_TYPE_VALUES = ", ".join(f"'{id_proof_type.value}'" for id_proof_type in IdProofType)
@@ -59,6 +61,8 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
         Contact email; booking emails go to the primary guest's address.
     id_proof_type : IdProofType | None, optional
         Kind of identity document; set together with `id_proof_number`.
+        Required by the service for every guest except secondary guests
+        under 5 on the booking's check-in date.
     id_proof_number : str | None, optional
         Identity document number, at most 50 characters.
     address : str
@@ -107,6 +111,7 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
 __all__ = [
     "GUEST_ADDRESS_MAX_LENGTH",
     "GUEST_EMAIL_MAX_LENGTH",
+    "GUEST_ID_PROOF_EXEMPT_UNDER_AGE_YEARS",
     "GUEST_ID_PROOF_NUMBER_MAX_LENGTH",
     "GUEST_ID_PROOF_NUMBER_PATTERN",
     "GUEST_MAX_AGE_YEARS",

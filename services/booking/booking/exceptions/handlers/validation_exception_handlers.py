@@ -9,6 +9,7 @@ from booking.exceptions.definitions.validation_exceptions import (
     BookingCheckOutTooEarlyException,
     BookingCompletedStayNotEndedException,
     BookingGuestCapacityExceededException,
+    BookingGuestIdProofMissingException,
     BookingInvalidDatesException,
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
@@ -1096,6 +1097,43 @@ def booking_primary_guest_details_missing_exception_handler(
     _request : Request
         The incoming FastAPI request object.
     exc : BookingPrimaryGuestDetailsMissingException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_guest_id_proof_missing_exception_handler(
+    _request: Request,
+    exc: BookingGuestIdProofMissingException,
+) -> JSONResponse:
+    """
+    Handle booking guest ID proof missing exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a secondary guest aged 5 or over on the
+    check-in date has no ID proof.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingGuestIdProofMissingException
         Exception describing the error.
 
     Returns

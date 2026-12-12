@@ -482,6 +482,21 @@ VALIDATION_EXCEPTION_DOC = {
             },
         }
     },
+    "BookingGuestIdProofMissingException": {
+        400: {
+            "description": "Every guest aged 5 or over needs an ID proof.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Every guest aged 5 or over needs an ID proof.",
+                        "errorCode": ErrorCodes.BOOKING_GUEST_ID_PROOF_MISSING,
+                    }
+                }
+            },
+        }
+    },
     "BookingCheckInTooEarlyException": {
         409: {
             "description": "Guests can check in from the check-in date.",
