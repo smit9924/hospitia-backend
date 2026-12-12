@@ -54,6 +54,7 @@ from booking.exceptions.definitions.security_exceptions import (
 from booking.exceptions.definitions.validation_exceptions import (
     RoomAmenityAlreadyExistsException,
     RoomAmenityInUseException,
+    RoomAmenityNameUsedByDefaultException,
 )
 from booking.schemas.organization_schemas import OrganizationScopedActor
 from booking.schemas.room_amenity_schemas import (
@@ -199,7 +200,7 @@ def _ensure_name_is_free_among_default_amenities(
     session: Session,
     name: str,
     room_amenity_id_being_updated: int | None,
-    conflict_message: str | None = None,
+    name_used_by_default_for_custom_amenity: bool = False,
 ) -> None:
     """Make sure no other active default amenity uses the name (case-insensitively).
 
@@ -212,8 +213,9 @@ def _ensure_name_is_free_among_default_amenities(
     room_amenity_id_being_updated : int | None
         Internal ID of the amenity being updated, so it does not conflict
         with itself; ``None`` on create.
-    conflict_message : str | None
-        Error message to use instead of the default one.
+    name_used_by_default_for_custom_amenity : bool
+        True when checking the name of a custom amenity, so the conflict
+        is reported with its own error code.
 
     Returns
     -------
@@ -223,13 +225,15 @@ def _ensure_name_is_free_among_default_amenities(
     Raises
     ------
     RoomAmenityAlreadyExistsException
-        If a default amenity already uses the name.
+        If a default amenity already uses the name of a default amenity.
+    RoomAmenityNameUsedByDefaultException
+        If a default amenity already uses the name of a custom amenity.
     """
     name_owner = find_active_room_amenity_by_name(session=session, name=name, organization_id=None)
     if name_owner is not None and name_owner.id != room_amenity_id_being_updated:
-        if conflict_message is None:
-            raise RoomAmenityAlreadyExistsException()
-        raise RoomAmenityAlreadyExistsException(message=conflict_message)
+        if name_used_by_default_for_custom_amenity:
+            raise RoomAmenityNameUsedByDefaultException()
+        raise RoomAmenityAlreadyExistsException()
 
 
 def _ensure_name_is_free_among_organization_amenities(
@@ -324,10 +328,7 @@ def _ensure_room_amenity_name_is_free(
         name=name,
         # A custom amenity is never a default, so nothing to exclude here.
         room_amenity_id_being_updated=None,
-        conflict_message=(
-            "A default room amenity with this name already exists. "
-            "Default amenities are already available in the room type form."
-        ),
+        name_used_by_default_for_custom_amenity=True,
     )
 
 

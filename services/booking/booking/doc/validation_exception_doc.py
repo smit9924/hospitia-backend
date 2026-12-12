@@ -257,4 +257,334 @@ VALIDATION_EXCEPTION_DOC = {
             },
         }
     },
+    "BookingOrganizationRequiredException": {
+        400: {
+            "description": "Select the organization the booking belongs to.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Select the organization the booking belongs to.",
+                        "errorCode": ErrorCodes.BOOKING_ORGANIZATION_REQUIRED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingRoomUnavailableException": {
+        409: {
+            "description": "This room is not available for the selected dates.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This room is not available for the selected dates.",
+                        "errorCode": ErrorCodes.BOOKING_ROOM_UNAVAILABLE,
+                    }
+                }
+            },
+        }
+    },
+    "BookingGuestCapacityExceededException": {
+        400: {
+            "description": "This room does not fit that many guests.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This room does not fit that many guests.",
+                        "errorCode": ErrorCodes.BOOKING_GUEST_CAPACITY_EXCEEDED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingPrimaryGuestRequiredException": {
+        400: {
+            "description": "Add the primary guest with a phone number and an ID proof.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Add the primary guest with a phone number and an ID proof.",
+                        "errorCode": ErrorCodes.BOOKING_PRIMARY_GUEST_REQUIRED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingInvalidDatesException": {
+        400: {
+            "description": "The check-in and check-out dates are not valid.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The check-in and check-out dates are not valid.",
+                        "errorCode": ErrorCodes.BOOKING_INVALID_DATES,
+                    }
+                }
+            },
+        }
+    },
+    "BookingInvalidStatusTransitionException": {
+        409: {
+            "description": "This action is not possible for the booking's current status.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This action is not possible for the booking's current status.",
+                        "errorCode": ErrorCodes.BOOKING_INVALID_STATUS_TRANSITION,
+                    }
+                }
+            },
+        }
+    },
+    "BookingNotEditableException": {
+        409: {
+            "description": "This booking can no longer be changed.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This booking can no longer be changed.",
+                        "errorCode": ErrorCodes.BOOKING_NOT_EDITABLE,
+                    }
+                }
+            },
+        }
+    },
+    "RoomHasActiveBookingsException": {
+        409: {
+            "description": "This room has active bookings and can't be deleted.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This room has active bookings and can't be deleted.",
+                        "errorCode": ErrorCodes.ROOM_HAS_ACTIVE_BOOKINGS,
+                    }
+                }
+            },
+        }
+    },
+    "BookingRoomUnderMaintenanceException": {
+        409: {
+            "description": "The room is under maintenance and can't be booked.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The room is under maintenance and can't be booked.",
+                        "errorCode": ErrorCodes.BOOKING_ROOM_UNDER_MAINTENANCE,
+                    }
+                }
+            },
+        }
+    },
+    "BookingRoomOutOfServiceException": {
+        409: {
+            "description": "The room is out of service and can't be booked.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The room is out of service and can't be booked.",
+                        "errorCode": ErrorCodes.BOOKING_ROOM_OUT_OF_SERVICE,
+                    }
+                }
+            },
+        }
+    },
+    "BookingRoomAlreadyBookedException": {
+        409: {
+            "description": "The room is already booked for part of these dates.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The room is already booked for part of these dates.",
+                        "errorCode": ErrorCodes.BOOKING_ROOM_ALREADY_BOOKED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingStayTooLongException": {
+        400: {
+            "description": "The stay is longer than a booking allows.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The stay is longer than a booking allows.",
+                        "errorCode": ErrorCodes.BOOKING_STAY_TOO_LONG,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCheckInTooFarAheadException": {
+        400: {
+            "description": "The check-in date is too far ahead.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The check-in date is too far ahead.",
+                        "errorCode": ErrorCodes.BOOKING_CHECK_IN_TOO_FAR_AHEAD,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCompletedStayNotEndedException": {
+        400: {
+            "description": "Only a stay whose check-out date has passed can be recorded as completed.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Only a stay whose check-out date has passed can be recorded as completed.",
+                        "errorCode": ErrorCodes.BOOKING_COMPLETED_STAY_NOT_ENDED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingPrimaryGuestDetailsMissingException": {
+        400: {
+            "description": "The primary guest needs a phone number and an ID proof.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The primary guest needs a phone number and an ID proof.",
+                        "errorCode": ErrorCodes.BOOKING_PRIMARY_GUEST_DETAILS_MISSING,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCheckInTooEarlyException": {
+        409: {
+            "description": "Guests can check in from the check-in date.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Guests can check in from the check-in date.",
+                        "errorCode": ErrorCodes.BOOKING_CHECK_IN_TOO_EARLY,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCheckOutTooEarlyException": {
+        409: {
+            "description": "Guests can check out from the day after check-in.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Guests can check out from the day after check-in.",
+                        "errorCode": ErrorCodes.BOOKING_CHECK_OUT_TOO_EARLY,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCheckedInStayLockedException": {
+        409: {
+            "description": "The room and check-in date of a checked-in booking can't be changed.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The room and check-in date of a checked-in booking can't be changed.",
+                        "errorCode": ErrorCodes.BOOKING_CHECKED_IN_STAY_LOCKED,
+                    }
+                }
+            },
+        }
+    },
+    "CurrencyUnitNumericCodeAlreadyExistsException": {
+        409: {
+            "description": "A currency unit with this numeric code already exists.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "A currency unit with this numeric code already exists.",
+                        "errorCode": ErrorCodes.CURRENCY_UNIT_NUMERIC_CODE_ALREADY_EXISTS,
+                    }
+                }
+            },
+        }
+    },
+    "RoomAmenityNameUsedByDefaultException": {
+        409: {
+            "description": "A default room amenity with this name already exists.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "A default room amenity with this name already exists.",
+                        "errorCode": ErrorCodes.ROOM_AMENITY_NAME_USED_BY_DEFAULT,
+                    }
+                }
+            },
+        }
+    },
+    "OrganizationHasActiveRoomsException": {
+        409: {
+            "description": "Cannot delete an organization that still has active rooms.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Cannot delete an organization that still has active rooms.",
+                        "errorCode": ErrorCodes.ORGANIZATION_HAS_ACTIVE_ROOMS,
+                    }
+                }
+            },
+        }
+    },
+    "OrganizationHasActiveRoomTypesException": {
+        409: {
+            "description": "Cannot delete an organization that still has active room types.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Cannot delete an organization that still has active room types.",
+                        "errorCode": ErrorCodes.ORGANIZATION_HAS_ACTIVE_ROOM_TYPES,
+                    }
+                }
+            },
+        }
+    },
 }
