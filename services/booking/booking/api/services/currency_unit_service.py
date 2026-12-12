@@ -28,6 +28,7 @@ from booking.exceptions.definitions.not_found_exceptions import (
 from booking.exceptions.definitions.validation_exceptions import (
     CurrencyUnitAlreadyExistsException,
     CurrencyUnitInUseException,
+    CurrencyUnitNumericCodeAlreadyExistsException,
 )
 from booking.schemas.currency_unit_schemas import (
     CurrencyUnitCreateRequest,
@@ -97,7 +98,9 @@ def _ensure_currency_codes_are_free(
     Raises
     ------
     CurrencyUnitAlreadyExistsException
-        If another active currency unit already uses either code.
+        If another active currency unit already uses the currency code.
+    CurrencyUnitNumericCodeAlreadyExistsException
+        If another active currency unit already uses the numeric code.
     """
     currency_code_owner = get_active_currency_unit_by_currency_code(session=session, currency_code=currency_code)
     if currency_code_owner is not None and currency_code_owner.id != currency_unit_id_being_updated:
@@ -105,7 +108,7 @@ def _ensure_currency_codes_are_free(
 
     numeric_code_owner = get_active_currency_unit_by_numeric_code(session=session, numeric_code=numeric_code)
     if numeric_code_owner is not None and numeric_code_owner.id != currency_unit_id_being_updated:
-        raise CurrencyUnitAlreadyExistsException(message="A currency unit with this numeric code already exists.")
+        raise CurrencyUnitNumericCodeAlreadyExistsException()
 
 
 def create_currency_unit(

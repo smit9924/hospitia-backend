@@ -50,7 +50,8 @@ from booking.exceptions.definitions.security_exceptions import (
     OrganizationAccessForbiddenException,
 )
 from booking.exceptions.definitions.validation_exceptions import (
-    OrganizationHasActiveDependenciesException,
+    OrganizationHasActiveRoomsException,
+    OrganizationHasActiveRoomTypesException,
     UserRoleMismatchForOrganizationException,
 )
 from booking.schemas.organization_schemas import (
@@ -477,8 +478,8 @@ def get_active_organization_or_raise(*, session: Session, guid: UUID) -> Organiz
 def check_organization_deletable(*, session: Session, organization_id: int) -> None:
     """Block deleting an organization that still has active dependencies.
 
-    Add one check per dependency (each raising
-    OrganizationHasActiveDependenciesException) as new tables land.
+    Add one check per dependency as new tables land, each raising its own
+    exception (with its own error code) so clients can tell the reasons apart.
     Active OWNER/MANAGER mappings are intentionally NOT checked here:
     deleting the organization makes the "must have an active owner"
     invariant moot, and mapping rows are kept as historical record.
@@ -492,17 +493,15 @@ def check_organization_deletable(*, session: Session, organization_id: int) -> N
 
     Raises
     ------
-    OrganizationHasActiveDependenciesException
-        If the organization still has an active room or room type.
+    OrganizationHasActiveRoomsException
+        If the organization still has an active room.
+    OrganizationHasActiveRoomTypesException
+        If the organization still has an active room type.
     """
     if has_active_rooms_in_organization(session=session, organization_id=organization_id):
-        raise OrganizationHasActiveDependenciesException(
-            message="Cannot delete an organization that still has active rooms."
-        )
+        raise OrganizationHasActiveRoomsException()
     if has_active_room_types_in_organization(session=session, organization_id=organization_id):
-        raise OrganizationHasActiveDependenciesException(
-            message="Cannot delete an organization that still has active room types."
-        )
+        raise OrganizationHasActiveRoomTypesException()
 
 
 def delete_organization(
