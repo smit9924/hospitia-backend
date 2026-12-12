@@ -126,7 +126,7 @@ def upgrade() -> None:
         sa.Column("nationality", sa.String(length=100), nullable=True),
         *_audit_columns(),
         sa.CheckConstraint(
-            "gender IN ('male', 'female', 'other', 'prefer_not_to_say')",
+            "gender IN ('male', 'female', 'other')",
             name="ck_guest_details_gender",
         ),
         sa.CheckConstraint(

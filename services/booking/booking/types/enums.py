@@ -180,13 +180,11 @@ class Gender(StrEnum):
     MALE : str
     FEMALE : str
     OTHER : str
-    PREFER_NOT_TO_SAY : str
     """
 
     MALE = "male"
     FEMALE = "female"
     OTHER = "other"
-    PREFER_NOT_TO_SAY = "prefer_not_to_say"
 
 
 class IdProofType(StrEnum):
