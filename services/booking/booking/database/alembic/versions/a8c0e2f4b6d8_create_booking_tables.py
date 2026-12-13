@@ -1,7 +1,7 @@
 """create bookings, guest details and booking guest mappings tables
 
 Revision ID: a8c0e2f4b6d8
-Revises: f7b9d1e3a5c6
+Revises: d8f0b2c4e6a7
 Create Date: 2026-11-23 12:00:00.000000
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a8c0e2f4b6d8"
-down_revision: str | Sequence[str] | None = "f7b9d1e3a5c6"
+down_revision: str | Sequence[str] | None = "d8f0b2c4e6a7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -117,7 +117,7 @@ def upgrade() -> None:
         sa.Column("last_name", sa.String(length=100), nullable=False),
         sa.Column("gender", sa.String(length=20), nullable=False),
         sa.Column("date_of_birth", sa.Date(), nullable=False),
-        sa.Column("phone", sa.String(length=20), nullable=True),
+        sa.Column("contact_number_id", sa.Integer(), nullable=True),
         sa.Column("email", sa.String(length=255), nullable=True),
         sa.Column("id_proof_type", sa.String(length=30), nullable=True),
         sa.Column("id_proof_number", sa.String(length=50), nullable=True),
@@ -139,6 +139,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(["organization_id"], ["organizations.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["address_id"], ["addresses.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["contact_number_id"], ["contact_numbers.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["created_by"], ["usersreplica.id"]),
         sa.ForeignKeyConstraint(["updated_by"], ["usersreplica.id"]),
         sa.PrimaryKeyConstraint("id"),
@@ -146,6 +147,7 @@ def upgrade() -> None:
     _create_common_indexes("guest_details")
     op.create_index(op.f("ix_guest_details_organization_id"), "guest_details", ["organization_id"], unique=False)
     op.create_index(op.f("ix_guest_details_address_id"), "guest_details", ["address_id"], unique=False)
+    op.create_index(op.f("ix_guest_details_contact_number_id"), "guest_details", ["contact_number_id"], unique=True)
 
     op.create_table(
         "booking_guest_mappings",
@@ -184,6 +186,7 @@ def downgrade() -> None:
     _drop_common_indexes("booking_guest_mappings")
     op.drop_table("booking_guest_mappings")
 
+    op.drop_index(op.f("ix_guest_details_contact_number_id"), table_name="guest_details")
     op.drop_index(op.f("ix_guest_details_address_id"), table_name="guest_details")
     op.drop_index(op.f("ix_guest_details_organization_id"), table_name="guest_details")
     _drop_common_indexes("guest_details")

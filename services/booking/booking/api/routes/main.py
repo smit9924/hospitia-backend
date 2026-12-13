@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from booking.api.routes import (
     booking,
+    country,
     currency_unit,
     organization,
     organization_type,
@@ -16,6 +17,7 @@ api_router = APIRouter()
 api_router.include_router(organization_type.router, prefix="/organization-type")
 api_router.include_router(organization.router, prefix="/organization")
 api_router.include_router(currency_unit.router, prefix="/currency-unit")
+api_router.include_router(country.router, prefix="/country")
 api_router.include_router(room_amenity.router, prefix="/room-amenity")
 api_router.include_router(room_type.router, prefix="/room-type")
 api_router.include_router(room.router, prefix="/room")

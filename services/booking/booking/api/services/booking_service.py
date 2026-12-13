@@ -3,7 +3,7 @@ Business rules for bookings.
 
 A booking reserves one room of one organization for a stay (check-in date
 up to, not including, the check-out date) and records its guests: exactly
-one primary guest (the contact person, with phone and ID proof) and
+one primary guest (the contact person, with contact number and ID proof) and
 secondary guests, never more than the room's capacity.
 
 - Admins manage the bookings of every active organization and choose the
@@ -52,12 +52,17 @@ from booking.api.services.booking_notification_service import (
     send_booking_confirmed_email,
     send_booking_updated_email,
 )
+from booking.api.services.country_service import (
+    ensure_contact_number_length,
+    lock_contact_number_countries,
+)
 from booking.api.services.organization_service import (
     get_active_organization_or_raise,
     get_member_active_organization_id,
 )
 from booking.database.models.booking import Booking
 from booking.database.models.booking_guest_mapping import BookingGuestMapping
+from booking.database.models.country import Country
 from booking.database.models.guest_detail import GuestDetail
 from booking.database.models.room import Room
 from booking.database.models.users import UsersReplica
@@ -83,6 +88,7 @@ from booking.schemas.booking_schemas import (
     BookingCancelRequest,
     BookingCreateRequest,
     BookingDetailResponse,
+    BookingGuestInput,
     BookingGuestResponse,
     BookingListItem,
     BookingListQueryParams,
@@ -99,6 +105,7 @@ from booking.schemas.booking_schemas import (
     RoomOccupancy,
     UserReference,
 )
+from booking.schemas.contact_number_schemas import ContactNumberResponse
 from booking.schemas.currency_unit_schemas import CurrencyUnitOption
 from booking.schemas.organization_schemas import (
     OrganizationReference,
@@ -201,7 +208,11 @@ def _to_list_item(booking: Booking, primary_guest: GuestDetail | None, today: da
             guid=primary_guest.guid,  # type: ignore[arg-type]
             first_name=primary_guest.first_name,
             last_name=primary_guest.last_name,
-            phone=primary_guest.phone,
+            contact_number=(
+                ContactNumberResponse.model_validate(primary_guest.contact_number, from_attributes=True)
+                if primary_guest.contact_number is not None
+                else None
+            ),
             id_proof_type=primary_guest.id_proof_type,
             id_proof_number=booking_rules_service.mask_id_proof_number(primary_guest.id_proof_number),
         )
@@ -324,7 +335,35 @@ def _ensure_room_is_free(
         )
 
 
-def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
+def _check_contact_numbers(*, session: Session, guests: list[BookingGuestInput]) -> dict[UUID, Country]:
+    """Check the guests' contact numbers and return their countries by GUID.
+
+    Every number must have the length its country allows now, including one
+    saved before an admin changed the length. The countries stay locked until
+    the booking is committed.
+
+    Raises
+    ------
+    CountryNotFoundException
+        If a chosen country does not exist or was deleted.
+    ContactNumberInvalidLengthException
+        If a number does not fit its country.
+    """
+    contact_numbers = [guest.contact_number for guest in guests if guest.contact_number is not None]
+    countries = lock_contact_number_countries(
+        session=session,
+        guids={contact_number.country_guid for contact_number in contact_numbers},
+    )
+    for contact_number in contact_numbers:
+        ensure_contact_number_length(country=countries[contact_number.country_guid], number=contact_number.number)
+    return countries
+
+
+def _build_guest_entries(
+    *,
+    session: Session,
+    payload: BookingStayInput,
+) -> list[BookingGuestEntry]:
     """Turn the request's guests into the ordered list to save (primary guest first).
 
     Secondary guests linked to the primary guest's address share its address
@@ -335,14 +374,16 @@ def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
     BookingPrimaryGuestRequiredException
         If the primary guest is missing.
     BookingPrimaryGuestDetailsMissingException
-        If the primary guest lacks a phone number or an ID proof.
+        If the primary guest lacks a contact number or an ID proof.
     BookingGuestIdProofMissingException
         If a secondary guest aged 5 or over on the check-in date has no ID proof.
+    CountryNotFoundException, ContactNumberInvalidLengthException
+        If a contact number breaks a rule, see `_check_contact_numbers`.
     """
     primary = payload.primary_guest
     if primary is None:
         raise BookingPrimaryGuestRequiredException(message="Add the primary guest.")
-    if primary.phone is None or not primary.has_id_proof:
+    if primary.contact_number is None or not primary.has_id_proof:
         raise BookingPrimaryGuestDetailsMissingException()
     if any(
         not guest.has_id_proof
@@ -352,9 +393,15 @@ def _build_guest_entries(payload: BookingStayInput) -> list[BookingGuestEntry]:
         for guest in payload.secondary_guests
     ):
         raise BookingGuestIdProofMissingException()
+    guests = [primary, *payload.secondary_guests]
+    countries = _check_contact_numbers(session=session, guests=guests)
     return [
-        BookingGuestEntry(data=primary, is_primary=True),
-        *(BookingGuestEntry(data=guest, is_primary=False) for guest in payload.secondary_guests),
+        BookingGuestEntry(
+            data=guest,
+            is_primary=guest is primary,
+            contact_country=countries[guest.contact_number.country_guid] if guest.contact_number is not None else None,
+        )
+        for guest in guests
     ]
 
 
@@ -428,6 +475,10 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         If a secondary guest aged 5 or over on the check-in date has no ID proof.
     BookingGuestCapacityExceededException
         If the guests do not fit the room.
+    CountryNotFoundException
+        If the country of a contact number does not exist or was deleted.
+    ContactNumberInvalidLengthException
+        If a contact number does not fit its country.
     """
     today = utc_today()
     organization_id = _resolve_organization_id(
@@ -448,7 +499,7 @@ def create_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         organization_id=organization_id,
         current_room_id=None,
     )
-    guests = _build_guest_entries(payload)
+    guests = _build_guest_entries(session=session, payload=payload)
     booking_rules_service.ensure_guest_capacity(
         guest_count=len(guests),
         capacity=room.room_type.capacity,
@@ -534,6 +585,10 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         If a secondary guest aged 5 or over on the check-in date has no ID proof.
     BookingGuestCapacityExceededException
         If the guests do not fit the room.
+    CountryNotFoundException
+        If the country of a contact number does not exist or was deleted.
+    ContactNumberInvalidLengthException
+        If a contact number does not fit its country.
     """
     booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
     room = _get_bookable_room_or_raise(
@@ -555,7 +610,7 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         check_out_date=payload.check_out_date,
         today=utc_today(),
     )
-    guests = _build_guest_entries(payload)
+    guests = _build_guest_entries(session=session, payload=payload)
     booking_rules_service.ensure_guest_capacity(
         guest_count=len(guests),
         capacity=room.room_type.capacity,

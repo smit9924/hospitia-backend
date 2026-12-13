@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from booking.exceptions.definitions.not_found_exceptions import (
     AddressNotFoundException,
     BookingNotFoundException,
+    CountryNotFoundException,
     CurrencyUnitNotFoundException,
     OrganizationNotFoundException,
     OrganizationTypeNotFoundException,
@@ -302,6 +303,43 @@ def booking_not_found_exception_handler(
     _request : Request
         The incoming FastAPI request object.
     exc : BookingNotFoundException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 404 Not Found response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content=response.model_dump(),
+    )
+
+
+def country_not_found_exception_handler(
+    _request: Request,
+    exc: CountryNotFoundException,
+) -> JSONResponse:
+    """
+    Handle country not found exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response when
+    the requested country does not exist or was deleted.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : CountryNotFoundException
         Exception describing the error.
 
     Returns

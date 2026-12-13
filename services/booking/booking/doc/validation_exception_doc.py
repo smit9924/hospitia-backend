@@ -602,4 +602,64 @@ VALIDATION_EXCEPTION_DOC = {
             },
         }
     },
+    "CountryAlreadyExistsException": {
+        409: {
+            "description": "A country with this ISO code already exists.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "A country with this ISO code already exists.",
+                        "errorCode": ErrorCodes.COUNTRY_ALREADY_EXISTS,
+                    }
+                }
+            },
+        }
+    },
+    "CountryInUseException": {
+        409: {
+            "description": "Cannot delete a country that contact numbers use.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Cannot delete a country that contact numbers use.",
+                        "errorCode": ErrorCodes.COUNTRY_IN_USE,
+                    }
+                }
+            },
+        }
+    },
+    "CountryCodesLockedException": {
+        409: {
+            "description": "The ISO code and dial code can't be changed while contact numbers use this country.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The ISO code and dial code can't be changed while contact numbers use this country.",
+                        "errorCode": ErrorCodes.COUNTRY_CODES_LOCKED,
+                    }
+                }
+            },
+        }
+    },
+    "ContactNumberInvalidLengthException": {
+        400: {
+            "description": "The contact number doesn't have the right number of digits for its country.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The contact number doesn't have the right number of digits for its country.",
+                        "errorCode": ErrorCodes.CONTACT_NUMBER_INVALID_LENGTH,
+                    }
+                }
+            },
+        }
+    },
 }

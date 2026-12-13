@@ -6,6 +6,8 @@ from .address import *  # noqa: F403
 from .base import SQLModel
 from .booking import *  # noqa: F403
 from .booking_guest_mapping import *  # noqa: F403
+from .contact_number import *  # noqa: F403
+from .country import *  # noqa: F403
 from .currency_unit import *  # noqa: F403
 from .guest_detail import *  # noqa: F403
 from .organization import *  # noqa: F403

@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -10,6 +11,8 @@ from sqlmodel import Session, col, func, select
 
 from booking.database.models.booking import Booking
 from booking.database.models.booking_guest_mapping import BookingGuestMapping
+from booking.database.models.contact_number import ContactNumber
+from booking.database.models.country import Country
 from booking.database.models.guest_detail import GuestDetail
 from booking.database.models.organization import Organization
 from booking.database.models.room import Room
@@ -22,6 +25,9 @@ _BOOKING_REFERENCE_SEQUENCE = Sequence("booking_reference_seq")
 
 # Bookings that hold their room for their dates.
 _ACTIVE_STATUSES = (BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN)
+
+# What people type when searching by phone: digits, spaces, "+", "-", "(" and ")".
+_PHONE_SEARCH_PATTERN = re.compile(r"[0-9+()\-\s]+")
 
 _SORT_COLUMNS = {
     "checkInDate": Booking.check_in_date,
@@ -214,12 +220,25 @@ def _primary_guest_join_condition() -> ColumnElement[bool]:
 
 
 def _join_room_and_primary_guest[T: SelectBase](statement: T) -> T:
-    """Join a booking statement to its room and primary guest, which the listing search reads."""
+    """Join a booking statement to its room, primary guest and the guest's contact number, which the listing search reads."""
     return (
         statement.join(Room, Room.id == Booking.room_id)  # type: ignore[attr-defined, arg-type]
         .outerjoin(BookingGuestMapping, _primary_guest_join_condition())
         .outerjoin(GuestDetail, GuestDetail.id == BookingGuestMapping.guest_id)  # type: ignore[arg-type]
+        .outerjoin(ContactNumber, ContactNumber.id == GuestDetail.contact_number_id)  # type: ignore[arg-type]
+        .outerjoin(Country, Country.id == ContactNumber.country_id)  # type: ignore[arg-type]
     )
+
+
+def _phone_search_digits(search_term: str) -> str | None:
+    """Return the digits of a search term that looks like a phone number, else None.
+
+    "+91 98450", "98450-12345" and "919845012345" look like phone numbers;
+    a term with any other character (e.g. "BK-2026") does not.
+    """
+    if _PHONE_SEARCH_PATTERN.fullmatch(search_term) is None:
+        return None
+    return re.sub(r"[^0-9]", "", search_term) or None
 
 
 def list_bookings_page(
@@ -265,14 +284,16 @@ def list_bookings_page(
     if search_term:
         pattern = f"%{_escape_like(search_term)}%"
         full_name = func.concat(GuestDetail.first_name, " ", GuestDetail.last_name)
-        filters.append(
-            or_(
-                col(Booking.reference).ilike(pattern, escape="\\"),
-                col(Room.room_number).ilike(pattern, escape="\\"),
-                full_name.ilike(pattern, escape="\\"),
-                col(GuestDetail.phone).ilike(pattern, escape="\\"),
-            )
-        )
+        matches = [
+            col(Booking.reference).ilike(pattern, escape="\\"),
+            col(Room.room_number).ilike(pattern, escape="\\"),
+            full_name.ilike(pattern, escape="\\"),
+        ]
+        phone_digits = _phone_search_digits(search_term)
+        if phone_digits is not None:
+            # Matched with the dial code in front, as the number is shown.
+            matches.append(func.concat(Country.dial_code, ContactNumber.number).contains(phone_digits))
+        filters.append(or_(*matches))
 
     statement = _join_room_and_primary_guest(select(Booking).options(*_BOOKING_LOAD_OPTIONS)).where(*filters)
     sort_column = col(_SORT_COLUMNS[query.sort_by])

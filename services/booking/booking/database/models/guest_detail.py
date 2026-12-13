@@ -7,15 +7,12 @@ from booking.types.enums import Gender, IdProofType
 
 from .address import Address
 from .base import SQLModel
+from .contact_number import ContactNumber
 from .mixins import AuditMixin, GUIDMixin
 from .organization import Organization
 
 # Bounds shared by the database constraints and the API validation.
 GUEST_NAME_MAX_LENGTH = 100
-GUEST_PHONE_MIN_LENGTH = 7
-GUEST_PHONE_MAX_LENGTH = 20
-# Digits, spaces, "+", "-", "(" and ")" (e.g. "+91 98450 12345").
-GUEST_PHONE_PATTERN = r"^[0-9+()\- ]+$"
 GUEST_EMAIL_MAX_LENGTH = 255
 GUEST_ID_PROOF_NUMBER_MAX_LENGTH = 50
 # Letters, digits, spaces, "-" and "/" (e.g. "1234 5678 9012", "P-1234567").
@@ -54,8 +51,11 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
         Guest's gender.
     date_of_birth : date
         Guest's date of birth (not in the future).
-    phone : str | None, optional
-        Contact phone; required for the primary guest by the service.
+    contact_number_id : int | None, optional
+        Foreign key to `contact_numbers.id`: the guest's contact number,
+        required for the primary guest by the service. Unique: every guest
+        has a row of their own, even for the same number. Deletion of a
+        contact number in use is restricted.
     email : str | None, optional
         Contact email; booking emails go to the primary guest's address.
     id_proof_type : IdProofType | None, optional
@@ -94,7 +94,9 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
     last_name: str = Field(max_length=GUEST_NAME_MAX_LENGTH, nullable=False)
     gender: Gender = Field(sa_type=String(20), nullable=False)  # type: ignore[call-overload]
     date_of_birth: date = Field(nullable=False)
-    phone: str | None = Field(default=None, max_length=GUEST_PHONE_MAX_LENGTH)
+    contact_number_id: int | None = Field(
+        default=None, foreign_key="contact_numbers.id", nullable=True, unique=True, index=True, ondelete="RESTRICT"
+    )
     email: str | None = Field(default=None, max_length=GUEST_EMAIL_MAX_LENGTH)
     id_proof_type: IdProofType | None = Field(default=None, sa_type=String(30))  # type: ignore[call-overload]
     id_proof_number: str | None = Field(default=None, max_length=GUEST_ID_PROOF_NUMBER_MAX_LENGTH)
@@ -103,6 +105,7 @@ class GuestDetail(AuditMixin, GUIDMixin, SQLModel, table=True):
 
     organization: Organization = Relationship()
     address: Address = Relationship()
+    contact_number: ContactNumber | None = Relationship()
 
 
 __all__ = [
@@ -112,8 +115,5 @@ __all__ = [
     "GUEST_ID_PROOF_NUMBER_PATTERN",
     "GUEST_MAX_AGE_YEARS",
     "GUEST_NAME_MAX_LENGTH",
-    "GUEST_PHONE_MAX_LENGTH",
-    "GUEST_PHONE_MIN_LENGTH",
-    "GUEST_PHONE_PATTERN",
     "GuestDetail",
 ]

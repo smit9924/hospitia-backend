@@ -488,3 +488,51 @@ class OrganizationHasActiveRoomTypesException(BaseException):
         message: str = "Cannot delete an organization that still has active room types."
     ) -> None:
         super().__init__(ErrorCodes.ORGANIZATION_HAS_ACTIVE_ROOM_TYPES, message)
+
+
+class CountryAlreadyExistsException(BaseException):
+    """
+    Raised when an active country already uses the requested ISO code.
+    """
+
+    def __init__(
+        self,
+        message: str = "A country with this ISO code already exists."
+    ) -> None:
+        super().__init__(ErrorCodes.COUNTRY_ALREADY_EXISTS, message)
+
+
+class CountryInUseException(BaseException):
+    """
+    Raised when attempting to delete a country that contact numbers use.
+    """
+
+    def __init__(
+        self,
+        message: str = "Cannot delete a country that contact numbers use."
+    ) -> None:
+        super().__init__(ErrorCodes.COUNTRY_IN_USE, message)
+
+
+class CountryCodesLockedException(BaseException):
+    """
+    Raised when attempting to change the ISO or dial code of a country that contact numbers use.
+    """
+
+    def __init__(
+        self,
+        message: str = "The ISO code and dial code can't be changed while contact numbers use this country."
+    ) -> None:
+        super().__init__(ErrorCodes.COUNTRY_CODES_LOCKED, message)
+
+
+class ContactNumberInvalidLengthException(BaseException):
+    """
+    Raised when a contact number has too few or too many digits for its country.
+    """
+
+    def __init__(
+        self,
+        message: str = "The contact number doesn't have the right number of digits for its country."
+    ) -> None:
+        super().__init__(ErrorCodes.CONTACT_NUMBER_INVALID_LENGTH, message)

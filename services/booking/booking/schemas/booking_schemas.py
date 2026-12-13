@@ -24,9 +24,6 @@ from booking.database.models.guest_detail import (
     GUEST_ID_PROOF_NUMBER_PATTERN,
     GUEST_MAX_AGE_YEARS,
     GUEST_NAME_MAX_LENGTH,
-    GUEST_PHONE_MAX_LENGTH,
-    GUEST_PHONE_MIN_LENGTH,
-    GUEST_PHONE_PATTERN,
 )
 from booking.database.models.room_type import ROOM_TYPE_MAX_CAPACITY
 from booking.types.enums import (
@@ -39,6 +36,11 @@ from booking.types.enums import (
 from booking.utils.text_utils import blank_text_to_none, strip_text
 
 from .base_schemas import BaseSchema
+from .contact_number_schemas import (
+    ContactNumberInput,
+    ContactNumberResponse,
+    blank_contact_number_to_none,
+)
 from .currency_unit_schemas import CurrencyUnitOption
 from .organization_schemas import AddressInput, AddressResponse, OrganizationReference
 
@@ -85,9 +87,9 @@ class BookingGuestInput(BaseSchema):
     One guest of a booking, as entered in the guest popup.
 
     `guid` identifies an existing guest of the booking being updated, so it
-    keeps its identity; leave it out for a new guest. Phone and ID proof are
-    optional here; the service requires both for the primary guest, and an
-    ID proof for every secondary guest aged 5 or over on the check-in date.
+    keeps its identity; leave it out for a new guest. Contact number and ID
+    proof are optional here; the service requires both for the primary guest,
+    and an ID proof for every secondary guest aged 5 or over on the check-in date.
     ID proof type and number are given together or not at all.
 
     The address is required unless `address_same_as_primary` is set: a
@@ -100,19 +102,7 @@ class BookingGuestInput(BaseSchema):
     last_name: _GuestName
     gender: Gender
     date_of_birth: date
-    phone: Annotated[
-        Annotated[
-            str,
-            StringConstraints(
-                strip_whitespace=True,
-                min_length=GUEST_PHONE_MIN_LENGTH,
-                max_length=GUEST_PHONE_MAX_LENGTH,
-                pattern=GUEST_PHONE_PATTERN,
-            ),
-        ]
-        | None,
-        BeforeValidator(blank_text_to_none),
-    ] = None
+    contact_number: Annotated[ContactNumberInput | None, BeforeValidator(blank_contact_number_to_none)] = None
     email: Annotated[
         Annotated[EmailStr, StringConstraints(max_length=GUEST_EMAIL_MAX_LENGTH)] | None,
         BeforeValidator(blank_text_to_none),
@@ -255,7 +245,7 @@ class BookingGuestResponse(BaseSchema):
     last_name: str
     gender: Gender
     date_of_birth: date
-    phone: str | None
+    contact_number: ContactNumberResponse | None
     email: str | None
     id_proof_type: IdProofType | None
     id_proof_number: str | None
@@ -269,7 +259,7 @@ class BookingPrimaryGuestSummary(BaseSchema):
     guid: UUID
     first_name: str
     last_name: str
-    phone: str | None
+    contact_number: ContactNumberResponse | None
     id_proof_type: IdProofType | None
     id_proof_number: str | None
 

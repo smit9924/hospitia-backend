@@ -54,7 +54,7 @@ managers work in their active organization; admins pass `organizationGuid`.
 |---|---|---|---|
 | `POST` | `/booking/create` | Admin, Owner, Manager | Create a booking with its guests (`recordAsCompletedStay` saves an ended stay as checked out). |
 | `PUT` | `/booking/update` | Admin, Owner, Manager | Update a booking and its complete guest list; what may change depends on the status. |
-| `GET` | `/booking` | Admin, Owner, Manager | Paginated listing: search (reference, primary guest name/phone, room number), status and stay-date filters. ID numbers are masked. |
+| `GET` | `/booking` | Admin, Owner, Manager | Paginated listing: search (reference, primary guest name/contact number, room number), status and stay-date filters. ID numbers are masked. |
 | `GET` | `/booking/detail` | Admin, Owner, Manager | One booking with its guests (full ID numbers) and status history. |
 | `GET` | `/booking/available-rooms` | Admin, Owner, Manager | Available rooms free for a stay, with capacity and nightly cost. |
 | `POST` | `/booking/check-in`, `/booking/check-out`, `/booking/cancel` | Admin, Owner, Manager | Lifecycle: confirmed → checked in → checked out, or confirmed → cancelled. |
@@ -74,4 +74,30 @@ managers work in their active organization; admins pass `organizationGuid`.
   (organization addresses have `organization`). A secondary guest can be linked
   to the primary guest's address (`addressSameAsPrimary`); linked guests share the
   primary guest's address row. Rows no guest uses any more are deleted on save.
+- A guest's contact number is a row in `contact_numbers` (country + digits without
+  the dial code), required for the primary guest. See [Countries and contact numbers](#countries-and-contact-numbers).
 - A room with confirmed or checked-in bookings can't be deleted.
+
+## Countries and contact numbers
+
+`countries` holds each country's ISO code, dial code and contact number length
+(minimum and maximum digits, without the dial code). A migration seeds it; admins
+maintain it.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/country` | Admin | Paginated listing: search (name, ISO code, dial code) and sorting. |
+| `GET` | `/country/options` | Admin, Owner, Manager | Every active country, ordered by name, for country code drop-downs. |
+| `GET` | `/country/detail` | Admin | One country, with `isInUse`. |
+| `POST` | `/country/create` | Admin | Create a country. |
+| `PUT` | `/country/update` | Admin | Update a country. |
+| `DELETE` | `/country/delete` | Admin | Soft-delete a country. |
+
+- Dial codes are not unique (the US and Canada share `1`); ISO codes are, among active countries.
+- While a contact number uses a country, it can't be deleted (`COUNTRY_IN_USE`) and its
+  ISO and dial codes can't change (`COUNTRY_CODES_LOCKED`).
+- The length is checked every time a booking is saved (`CONTACT_NUMBER_INVALID_LENGTH`),
+  also for numbers that were saved before. After an admin changes the length, a
+  booking with a number that no longer fits can only be saved once it is corrected.
+- Saving a booking holds a shared lock on the countries it uses; updating or deleting
+  a country takes an exclusive one, so neither can miss the other's change.

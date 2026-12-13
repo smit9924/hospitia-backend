@@ -62,10 +62,12 @@ _FOUND_RESPONSES = {**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["BookingNotFou
 _SAVE_RESPONSES = {
     **_AUTH_RESPONSES,
     **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"],
+    **NOT_FOUND_EXCEPTIONS_DOC["CountryNotFoundException"],
     **VALIDATION_EXCEPTION_DOC["BookingOrganizationRequiredException"],
     **VALIDATION_EXCEPTION_DOC["BookingInvalidDatesException"],
     **VALIDATION_EXCEPTION_DOC["BookingPrimaryGuestRequiredException"],
     **VALIDATION_EXCEPTION_DOC["BookingGuestCapacityExceededException"],
+    **VALIDATION_EXCEPTION_DOC["ContactNumberInvalidLengthException"],
     **VALIDATION_EXCEPTION_DOC["BookingRoomUnavailableException"],
 }
 

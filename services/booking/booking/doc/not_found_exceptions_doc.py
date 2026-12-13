@@ -137,4 +137,19 @@ NOT_FOUND_EXCEPTIONS_DOC = {
             },
         }
     },
+    "CountryNotFoundException": {
+        404: {
+            "description": "The requested country was not found.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The requested country was not found.",
+                        "errorCode": ErrorCodes.COUNTRY_NOT_FOUND,
+                    }
+                }
+            },
+        }
+    },
 }

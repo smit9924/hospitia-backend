@@ -21,6 +21,10 @@ from booking.exceptions.definitions.validation_exceptions import (
     BookingRoomUnavailableException,
     BookingRoomUnderMaintenanceException,
     BookingStayTooLongException,
+    ContactNumberInvalidLengthException,
+    CountryAlreadyExistsException,
+    CountryCodesLockedException,
+    CountryInUseException,
     CurrencyUnitAlreadyExistsException,
     CurrencyUnitInUseException,
     CurrencyUnitNumericCodeAlreadyExistsException,
@@ -1402,5 +1406,153 @@ def organization_has_active_room_types_exception_handler(
 
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def country_already_exists_exception_handler(
+    _request: Request,
+    exc: CountryAlreadyExistsException,
+) -> JSONResponse:
+    """
+    Handle country already exists exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response when
+    another active country already uses the ISO code.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : CountryAlreadyExistsException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def country_in_use_exception_handler(
+    _request: Request,
+    exc: CountryInUseException,
+) -> JSONResponse:
+    """
+    Handle country in use exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response when
+    a country cannot be deleted because contact numbers use it.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : CountryInUseException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def country_codes_locked_exception_handler(
+    _request: Request,
+    exc: CountryCodesLockedException,
+) -> JSONResponse:
+    """
+    Handle country codes locked exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response when
+    the ISO or dial code of a country in use would change.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : CountryCodesLockedException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def contact_number_invalid_length_exception_handler(
+    _request: Request,
+    exc: ContactNumberInvalidLengthException,
+) -> JSONResponse:
+    """
+    Handle contact number invalid length exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response when
+    a new or changed contact number does not fit its country's length.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : ContactNumberInvalidLengthException
+        Exception describing the error.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
         content=response.model_dump(),
     )

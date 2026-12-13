@@ -124,3 +124,15 @@ class BookingNotFoundException(BaseException):
         message: str = "The requested booking was not found."
     ) -> None:
         super().__init__(ErrorCodes.BOOKING_NOT_FOUND, message)
+
+
+class CountryNotFoundException(BaseException):
+    """
+    Raised when a requested country cannot be found, or was deleted.
+    """
+
+    def __init__(
+        self,
+        message: str = "The requested country was not found."
+    ) -> None:
+        super().__init__(ErrorCodes.COUNTRY_NOT_FOUND, message)
