@@ -1,15 +1,21 @@
+from sqlalchemy import CheckConstraint, String
 from sqlmodel import Field
+
+from booking.types.enums import AddressType
 
 from .base import SQLModel
 from .mixins import AuditMixin, GUIDMixin
+
+_ADDRESS_TYPE_VALUES = ", ".join(f"'{address_type.value}'" for address_type in AddressType)
 
 
 class Address(AuditMixin, GUIDMixin, SQLModel, table=True):
     """
     Database model for a postal address.
 
-    Addresses are created as part of organization creation and are not
-    exposed through a standalone API.
+    Addresses are created with the organization or booking guest they belong
+    to, told apart by `address_type`, and are not exposed through a
+    standalone API. A guest's address is personal data: never log it.
 
     Attributes
     ----------
@@ -19,6 +25,9 @@ class Address(AuditMixin, GUIDMixin, SQLModel, table=True):
     guid : uuid.UUID
         Globally unique identifier for the address. Safe for external
         sharing and API responses.
+    address_type : AddressType
+        What the address belongs to. Required and set by the service that
+        creates the address; never exposed through the API.
     address_line_1 : str
         Primary address line (street/building). Required.
     address_line_2 : str | None, optional
@@ -38,8 +47,12 @@ class Address(AuditMixin, GUIDMixin, SQLModel, table=True):
     """
 
     __tablename__ = "addresses"  # type: ignore
+    __table_args__ = (
+        CheckConstraint(f"address_type IN ({_ADDRESS_TYPE_VALUES})", name="ck_addresses_address_type"),
+    )
 
     id: int | None = Field(default=None, primary_key=True, index=True)
+    address_type: AddressType = Field(sa_type=String(20), nullable=False)  # type: ignore[call-overload]
     address_line_1: str = Field(max_length=255, nullable=False)
     address_line_2: str | None = Field(default=None, max_length=255)
     landmark: str | None = Field(default=None, max_length=255)

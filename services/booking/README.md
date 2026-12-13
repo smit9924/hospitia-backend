@@ -70,7 +70,8 @@ managers work in their active organization; admins pass `organizationGuid`.
   the notification service. They are published directly with `get_mq_client()`
   after the change is committed; a failed publish is logged and never fails
   the booking.
-- Every guest has an address. A secondary guest can be linked to the primary
-  guest's address (`addressSameAsPrimary`); the service copies the primary
-  guest's address into linked guests on every save.
+- Every guest has an address, stored in `addresses` with `address_type` `guest`
+  (organization addresses have `organization`). A secondary guest can be linked
+  to the primary guest's address (`addressSameAsPrimary`); linked guests share the
+  primary guest's address row. Rows no guest uses any more are deleted on save.
 - A room with confirmed or checked-in bookings can't be deleted.

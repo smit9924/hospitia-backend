@@ -69,7 +69,7 @@ from booking.schemas.organization_schemas import (
     OrganizationScopedActor,
 )
 from booking.schemas.organization_type_schemas import OrganizationTypeResponse
-from booking.types.enums import UserType
+from booking.types.enums import AddressType, UserType
 
 log = logging.getLogger(__name__)
 
@@ -144,6 +144,7 @@ def create_organization_with_owner(
     """
     address = Address(
         **address_input.model_dump(),
+        address_type=AddressType.ORGANIZATION,
         created_by=actor_user_id, # type: ignore[call-arg]
         updated_by=actor_user_id, # type: ignore[call-arg]
     )

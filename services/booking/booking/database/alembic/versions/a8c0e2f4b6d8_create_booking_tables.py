@@ -121,9 +121,8 @@ def upgrade() -> None:
         sa.Column("email", sa.String(length=255), nullable=True),
         sa.Column("id_proof_type", sa.String(length=30), nullable=True),
         sa.Column("id_proof_number", sa.String(length=50), nullable=True),
-        sa.Column("address", sa.String(length=500), nullable=False),
+        sa.Column("address_id", sa.Integer(), nullable=False),
         sa.Column("address_same_as_primary", sa.Boolean(), nullable=False),
-        sa.Column("nationality", sa.String(length=100), nullable=True),
         *_audit_columns(),
         sa.CheckConstraint(
             "gender IN ('male', 'female', 'other')",
@@ -139,12 +138,14 @@ def upgrade() -> None:
             name="ck_guest_details_id_proof_pair",
         ),
         sa.ForeignKeyConstraint(["organization_id"], ["organizations.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["address_id"], ["addresses.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["created_by"], ["usersreplica.id"]),
         sa.ForeignKeyConstraint(["updated_by"], ["usersreplica.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
     _create_common_indexes("guest_details")
     op.create_index(op.f("ix_guest_details_organization_id"), "guest_details", ["organization_id"], unique=False)
+    op.create_index(op.f("ix_guest_details_address_id"), "guest_details", ["address_id"], unique=False)
 
     op.create_table(
         "booking_guest_mappings",
@@ -183,6 +184,7 @@ def downgrade() -> None:
     _drop_common_indexes("booking_guest_mappings")
     op.drop_table("booking_guest_mappings")
 
+    op.drop_index(op.f("ix_guest_details_address_id"), table_name="guest_details")
     op.drop_index(op.f("ix_guest_details_organization_id"), table_name="guest_details")
     _drop_common_indexes("guest_details")
     op.drop_table("guest_details")

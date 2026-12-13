@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -18,13 +19,11 @@ from booking.database.models.booking import (
     Booking,
 )
 from booking.database.models.guest_detail import (
-    GUEST_ADDRESS_MAX_LENGTH,
     GUEST_EMAIL_MAX_LENGTH,
     GUEST_ID_PROOF_NUMBER_MAX_LENGTH,
     GUEST_ID_PROOF_NUMBER_PATTERN,
     GUEST_MAX_AGE_YEARS,
     GUEST_NAME_MAX_LENGTH,
-    GUEST_NATIONALITY_MAX_LENGTH,
     GUEST_PHONE_MAX_LENGTH,
     GUEST_PHONE_MIN_LENGTH,
     GUEST_PHONE_PATTERN,
@@ -41,7 +40,7 @@ from booking.utils.text_utils import blank_text_to_none, strip_text
 
 from .base_schemas import BaseSchema
 from .currency_unit_schemas import CurrencyUnitOption
-from .organization_schemas import OrganizationReference
+from .organization_schemas import AddressInput, AddressResponse, OrganizationReference
 
 
 def _optional_text(max_length: int) -> object:
@@ -54,14 +53,31 @@ def _optional_text(max_length: int) -> object:
 
 _BookingNotes = _optional_text(BOOKING_NOTES_MAX_LENGTH)
 _CancellationReason = _optional_text(BOOKING_CANCELLATION_REASON_MAX_LENGTH)
-_GuestAddress = _optional_text(GUEST_ADDRESS_MAX_LENGTH)
-_GuestNationality = _optional_text(GUEST_NATIONALITY_MAX_LENGTH)
 
 _GuestName = Annotated[
     str,
     BeforeValidator(strip_text),
     StringConstraints(min_length=1, max_length=GUEST_NAME_MAX_LENGTH),
 ]
+
+
+class BookingGuestAddressInput(AddressInput):
+    """
+    Home address of a booking guest: the limits of `AddressInput`, with the
+    text trimmed, so blank text counts as missing.
+    """
+
+    @field_validator("address_line_1", "city", "state", "country", mode="before")
+    @classmethod
+    def strip_required_text(cls, value: object) -> object:
+        """Trim the required fields, so whitespace alone is rejected."""
+        return strip_text(value)
+
+    @field_validator("address_line_2", "landmark", mode="before")
+    @classmethod
+    def strip_optional_text(cls, value: object) -> object:
+        """Trim the optional fields and store blank text as null."""
+        return blank_text_to_none(strip_text(value))
 
 
 class BookingGuestInput(BaseSchema):
@@ -75,8 +91,8 @@ class BookingGuestInput(BaseSchema):
     ID proof type and number are given together or not at all.
 
     The address is required unless `address_same_as_primary` is set: a
-    secondary guest linked to the primary guest's address gets a copy of it
-    from the service, and any address sent for it is ignored.
+    secondary guest linked to the primary guest's address shares it, and any
+    address sent for it is ignored.
     """
 
     guid: UUID | None = None
@@ -115,9 +131,8 @@ class BookingGuestInput(BaseSchema):
         | None,
         BeforeValidator(blank_text_to_none),
     ] = None
-    address: _GuestAddress = None  # type: ignore[valid-type]
+    address: BookingGuestAddressInput | None = None
     address_same_as_primary: bool = False
-    nationality: _GuestNationality = None  # type: ignore[valid-type]
 
     @model_validator(mode="after")
     def check_guest(self) -> Self:
@@ -244,9 +259,8 @@ class BookingGuestResponse(BaseSchema):
     email: str | None
     id_proof_type: IdProofType | None
     id_proof_number: str | None
-    address: str
+    address: AddressResponse
     address_same_as_primary: bool
-    nationality: str | None
 
 
 class BookingPrimaryGuestSummary(BaseSchema):

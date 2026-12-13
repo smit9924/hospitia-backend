@@ -146,6 +146,22 @@ class RoomStatus(StrEnum):
     OUT_OF_SERVICE = "out_of_service"
 
 
+class AddressType(StrEnum):
+    """
+    What an address belongs to. Stored as text in `addresses.address_type`.
+
+    Attributes
+    ----------
+    ORGANIZATION : str
+        The address of an organization.
+    GUEST : str
+        The home address of one or more guests of a booking.
+    """
+
+    ORGANIZATION = "organization"
+    GUEST = "guest"
+
+
 class BookingStatus(StrEnum):
     """
     Lifecycle status of a booking. Stored as text in `bookings.status`.
