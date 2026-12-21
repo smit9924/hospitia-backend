@@ -11,6 +11,7 @@ from booking.messaging.base import MQClient
 from booking.messaging.general import get_mq_client
 from booking.messaging.mq_consumer_general import get_mq_consumer
 from booking.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from booking.storage.general import get_file_storage
 
 configure_logging(settings.logging_settings())
 
@@ -20,6 +21,9 @@ def on_startup() -> None:
     """
     Perform initialization tasks on application startup.
     """
+    # Fail fast on a misconfigured or unreachable file storage.
+    get_file_storage().health_check()
+
     mq_client: MQClient = get_mq_client()
     mq_client.connect()
 

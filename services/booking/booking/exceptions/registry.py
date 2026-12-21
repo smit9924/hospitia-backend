@@ -37,6 +37,13 @@ from booking.exceptions.definitions.security_exceptions import (
     RoomAmenityModificationForbiddenException,
     UserUnauthorizedException,
 )
+from booking.exceptions.definitions.storage_exceptions import (
+    FileAlreadyExistsException,
+    InvalidFileKeyException,
+    StorageOperationException,
+    StorageUnavailableException,
+    StoredFileNotFoundException,
+)
 from booking.exceptions.definitions.validation_exceptions import (
     ActiveOrganizationRequiredException,
     BookingCheckedInStayLockedException,
@@ -116,6 +123,13 @@ from booking.exceptions.handlers.security_exceptions_handlers import (
     organization_access_forbidden_exception_handler,
     room_amenity_modification_forbidden_exception_handler,
     user_unauthorized_exception_handler,
+)
+from booking.exceptions.handlers.storage_exceptions_handlers import (
+    file_already_exists_exception_handler,
+    invalid_file_key_exception_handler,
+    storage_operation_exception_handler,
+    storage_unavailable_exception_handler,
+    stored_file_not_found_exception_handler,
 )
 from booking.exceptions.handlers.validation_exception_handlers import (
     active_organization_required_exception_handler,
@@ -252,4 +266,11 @@ def get_exception_handlers() -> dict[Any, Any]:
         # Register MESSAGING QUEUE EXCEPTION handlers
         MQNotFoundException: mq_not_found_exception_handler,
         MQMessagePublishException: mq_message_publish_exception_handler,
+
+        # Register FILE STORAGE EXCEPTION handlers
+        StoredFileNotFoundException: stored_file_not_found_exception_handler,
+        FileAlreadyExistsException: file_already_exists_exception_handler,
+        InvalidFileKeyException: invalid_file_key_exception_handler,
+        StorageOperationException: storage_operation_exception_handler,
+        StorageUnavailableException: storage_unavailable_exception_handler,
     }

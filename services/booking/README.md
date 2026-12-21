@@ -101,3 +101,82 @@ maintain it.
   booking with a number that no longer fits can only be saved once it is corrected.
 - Saving a booking holds a shared lock on the countries it uses; updating or deleting
   a country takes an exclusive one, so neither can miss the other's change.
+
+## File storage
+
+`booking.storage` stores files in a private AWS S3 bucket or, for development,
+on the local disk, behind one interface. There is no file endpoint or file table
+yet; features that store files call it from their **services** (never from
+routes or repositories).
+
+```python
+from booking.storage.general import get_file_storage
+
+storage = get_file_storage()
+storage.upload("guests/42/id-proof.pdf", upload_file.file, "application/pdf")
+```
+
+- **Backend:** `FILE_STORAGE_TYPE` picks `local` (`LocalFileStorage`) or `s3`
+  (`S3FileStorage`); both extend the abstract `FileStorage` (`booking/storage/base.py`),
+  like the MQ client abstraction. Production refuses `local`.
+- **Keys** are relative (`guests/42/id-proof.pdf`). Every key is stored under the
+  base path of `ENVIRONMENT` (`BookingStorageBasePath`: `local/booking`,
+  `prod/booking`), so production and local data never mix. Keys that are empty,
+  absolute, contain `..`, `.`, empty segments, backslashes or control characters,
+  end in `.meta.json`, have a segment starting with `.upload-`, or are longer than
+  900 bytes raise `InvalidFileKeyException`.
+- **Methods:** `upload`, `copy`, `move`, `get_bytes`, `stream`, `get_info`, `exists`,
+  `list_files` (paged, opaque `next_cursor`), `delete` (missing files are not an
+  error), `delete_many`, `delete_prefix` (an empty prefix is refused), `get_path`,
+  `get_presigned_url` and `health_check` (run at startup; the service doesn't start
+  if the storage is unusable).
+- **Synchronous:** the methods block on I/O like the other services. From an
+  `async def` route, call them through sync service code or `run_in_threadpool`.
+
+### Giving clients a file
+
+| File | How | Why |
+|---|---|---|
+| Sensitive (ID proofs, ...) | An authorized route returns `StreamingResponse(storage.stream(key), media_type=...)`. | Authorization runs on every request and the bucket is never exposed. `stream()` raises `StoredFileNotFoundException` before the first byte, so the route can still answer 404. |
+| Non-sensitive (hotel photos, ...) | `storage.get_presigned_url(key, download_name=...)` | A link valid for `FILE_STORAGE_PRESIGNED_URL_EXPIRY_SECONDS` (default 300, at most 3600). It can't be revoked and works for anyone holding it until then. |
+
+Locally, links point at `http://files.localhost`, where nginx serves
+`/srv/hospitia-files` read-only (`.devcontainer/nginx/conf.d/files.localhost.conf`).
+They have the same shape as S3 links, but they are **not signed and don't expire**.
+
+### Configuration
+
+| Variable | Required when |
+|---|---|
+| `FILE_STORAGE_TYPE` (`local` / `s3`) | always |
+| `FILE_STORAGE_PRESIGNED_URL_EXPIRY_SECONDS` | always |
+| `FILE_STORAGE_LOCAL_ROOT_DIR`, `FILE_STORAGE_LOCAL_BASE_URL` | `local` |
+| `FILE_STORAGE_S3_BUCKET`, `FILE_STORAGE_S3_REGION`, `FILE_STORAGE_S3_ACCESS_KEY_ID`, `FILE_STORAGE_S3_SECRET_ACCESS_KEY` | `s3` |
+
+A missing variable stops the service at startup with the variable names. For
+production, create a private bucket (Block Public Access on) and an IAM user
+limited to `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket`
+on it (optionally only under `prod/booking/*`).
+
+### Errors
+
+| Exception | Code | HTTP |
+|---|---|---|
+| `StoredFileNotFoundException` | `STORED_FILE_NOT_FOUND` (2059) | 404 |
+| `FileAlreadyExistsException` | `STORED_FILE_ALREADY_EXISTS` (2060) | 409 |
+| `InvalidFileKeyException` | `STORED_FILE_KEY_INVALID` (2061) | 400 |
+| `StorageOperationException` | `FILE_STORAGE_OPERATION_FAILED` (2062) | 500 |
+| `StorageUnavailableException` | `FILE_STORAGE_UNAVAILABLE` (2063) | 503 |
+
+Messages never contain bucket names, paths or the base path; details are logged.
+Credentials and presigned URLs are never logged.
+
+### Tests
+
+```bash
+uv run pytest                    # unit tests: local storage on a temp folder, S3 with botocore's Stubber
+uv run pytest -m s3_integration  # opt-in: real bucket from the FILE_STORAGE_S3_* values in your .env
+```
+
+The integration test writes under `test/booking/<uuid>/` and deletes everything it
+created. Use a test bucket, never the production one.
