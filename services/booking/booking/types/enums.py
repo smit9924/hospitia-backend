@@ -110,6 +110,41 @@ class EnvironmentName(StrEnum):
     PRODUCTION = "production"
 
 
+class FileStorageType(StrEnum):
+    """
+    File storage backend selected by `FILE_STORAGE_TYPE`.
+
+    Attributes
+    ----------
+    LOCAL : str
+        Files on the local filesystem, served by nginx (`files.localhost`).
+        Development only; refused when `ENVIRONMENT=production`.
+    S3 : str
+        Files in a private AWS S3 bucket.
+    """
+
+    LOCAL = "local"
+    S3 = "s3"
+
+
+class BookingStorageBasePath(StrEnum):
+    """
+    Prefix of every stored object key of the booking service, one per
+    `EnvironmentName`, so production and local data never mix in one
+    bucket or folder. Resolved by `booking.storage.utils.get_storage_base_path`.
+
+    Attributes
+    ----------
+    LOCAL : str
+        Base path for `EnvironmentName.LOCAL`.
+    PRODUCTION : str
+        Base path for `EnvironmentName.PRODUCTION`.
+    """
+
+    LOCAL = "local/booking"
+    PRODUCTION = "prod/booking"
+
+
 class LogFormatName(StrEnum):
     """Log line encoding written to stdout and, locally, to the log file."""
 

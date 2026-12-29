@@ -2,11 +2,17 @@ from os import path
 from pathlib import Path
 
 from pika.exchange_type import ExchangeType
-from pydantic import PostgresDsn, computed_field
+from pydantic import PostgresDsn, SecretStr, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from booking.schemas.logging_schemas import LoggingSettings
-from booking.types.enums import EnvironmentName, LogFormatName, LogLevelName
+from booking.types.constants import FILE_STORAGE_PRESIGNED_URL_MAX_EXPIRY_SECONDS
+from booking.types.enums import (
+    EnvironmentName,
+    FileStorageType,
+    LogFormatName,
+    LogLevelName,
+)
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
 
@@ -86,6 +92,61 @@ class Settings(BaseSettings):
     USER_CREATED_RETRY_COUNT: int = ... # type: ignore
 
     FRONTEND_BASE_URL: str = ... # type: ignore
+
+    # File storage (booking.storage). The backend-specific fields are optional
+    # here; `validate_file_storage_settings` makes the ones of the selected
+    # FILE_STORAGE_TYPE required.
+    FILE_STORAGE_TYPE: FileStorageType = ... # type: ignore
+    FILE_STORAGE_PRESIGNED_URL_EXPIRY_SECONDS: int = ... # type: ignore
+    FILE_STORAGE_LOCAL_ROOT_DIR: Path | None = None
+    FILE_STORAGE_LOCAL_BASE_URL: str | None = None
+    FILE_STORAGE_S3_BUCKET: str | None = None
+    FILE_STORAGE_S3_REGION: str | None = None
+    FILE_STORAGE_S3_ACCESS_KEY_ID: str | None = None
+    FILE_STORAGE_S3_SECRET_ACCESS_KEY: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def validate_file_storage_settings(self) -> "Settings":
+        """
+        Fail at startup on an unusable file storage configuration.
+
+        - Production may never store files on a local disk.
+        - The variables of the selected FILE_STORAGE_TYPE must all be set.
+        - The default link lifetime must be within the allowed range.
+        """
+
+        if self.ENVIRONMENT == EnvironmentName.PRODUCTION and self.FILE_STORAGE_TYPE == FileStorageType.LOCAL:
+            raise ValueError("FILE_STORAGE_TYPE=local is not allowed when ENVIRONMENT=production; use s3.")
+
+        required_by_type: dict[FileStorageType, dict[str, object]] = {
+            FileStorageType.LOCAL: {
+                "FILE_STORAGE_LOCAL_ROOT_DIR": self.FILE_STORAGE_LOCAL_ROOT_DIR,
+                "FILE_STORAGE_LOCAL_BASE_URL": self.FILE_STORAGE_LOCAL_BASE_URL,
+            },
+            FileStorageType.S3: {
+                "FILE_STORAGE_S3_BUCKET": self.FILE_STORAGE_S3_BUCKET,
+                "FILE_STORAGE_S3_REGION": self.FILE_STORAGE_S3_REGION,
+                "FILE_STORAGE_S3_ACCESS_KEY_ID": self.FILE_STORAGE_S3_ACCESS_KEY_ID,
+                "FILE_STORAGE_S3_SECRET_ACCESS_KEY": self.FILE_STORAGE_S3_SECRET_ACCESS_KEY,
+            },
+        }
+        missing = [name for name, value in required_by_type[self.FILE_STORAGE_TYPE].items() if value is None]
+        if missing:
+            raise ValueError(
+                f"FILE_STORAGE_TYPE={self.FILE_STORAGE_TYPE.value} requires these environment variables: "
+                f"{', '.join(missing)}."
+            )
+
+        if self.FILE_STORAGE_LOCAL_ROOT_DIR is not None and not self.FILE_STORAGE_LOCAL_ROOT_DIR.is_absolute():
+            raise ValueError("FILE_STORAGE_LOCAL_ROOT_DIR must be an absolute path.")
+
+        if not 0 < self.FILE_STORAGE_PRESIGNED_URL_EXPIRY_SECONDS <= FILE_STORAGE_PRESIGNED_URL_MAX_EXPIRY_SECONDS:
+            raise ValueError(
+                "FILE_STORAGE_PRESIGNED_URL_EXPIRY_SECONDS must be between 1 and "
+                f"{FILE_STORAGE_PRESIGNED_URL_MAX_EXPIRY_SECONDS}."
+            )
+
+        return self
 
     @computed_field
     @property
