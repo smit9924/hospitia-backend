@@ -14,6 +14,13 @@ from jwt import (
     MissingRequiredClaimError,
 )
 
+from booking.exceptions.definitions.media_exceptions import (
+    MediaFileEmptyException,
+    MediaFileTooLargeException,
+    MediaFileTypeNotAllowedException,
+    MediaNotFoundException,
+    MediaOrganizationRequiredException,
+)
 from booking.exceptions.definitions.messaging_queue_exceptions import (
     MQMessagePublishException,
     MQNotFoundException,
@@ -47,12 +54,14 @@ from booking.exceptions.definitions.storage_exceptions import (
 from booking.exceptions.definitions.validation_exceptions import (
     ActiveOrganizationRequiredException,
     BookingCheckedInStayLockedException,
+    BookingCheckInMediaMissingException,
     BookingCheckInTooEarlyException,
     BookingCheckInTooFarAheadException,
     BookingCheckOutTooEarlyException,
     BookingCompletedStayNotEndedException,
     BookingGuestCapacityExceededException,
     BookingGuestIdProofMissingException,
+    BookingGuestNotInBookingException,
     BookingInvalidDatesException,
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
@@ -71,6 +80,8 @@ from booking.exceptions.definitions.validation_exceptions import (
     CurrencyUnitAlreadyExistsException,
     CurrencyUnitInUseException,
     CurrencyUnitNumericCodeAlreadyExistsException,
+    GuestMediaChangeNotAllowedException,
+    GuestMediaNotUsableException,
     OrganizationHasActiveDependenciesException,
     OrganizationHasActiveRoomsException,
     OrganizationHasActiveRoomTypesException,
@@ -89,6 +100,13 @@ from booking.exceptions.definitions.validation_exceptions import (
     RoomTypeNotAvailableForRoomException,
     RoomTypeOrganizationRequiredException,
     UserRoleMismatchForOrganizationException,
+)
+from booking.exceptions.handlers.media_exceptions_handlers import (
+    media_file_empty_exception_handler,
+    media_file_too_large_exception_handler,
+    media_file_type_not_allowed_exception_handler,
+    media_not_found_exception_handler,
+    media_organization_required_exception_handler,
 )
 from booking.exceptions.handlers.messaging_queue_exceptions_handlers import (
     mq_message_publish_exception_handler,
@@ -133,6 +151,7 @@ from booking.exceptions.handlers.storage_exceptions_handlers import (
 )
 from booking.exceptions.handlers.validation_exception_handlers import (
     active_organization_required_exception_handler,
+    booking_check_in_media_missing_exception_handler,
     booking_check_in_too_early_exception_handler,
     booking_check_in_too_far_ahead_exception_handler,
     booking_check_out_too_early_exception_handler,
@@ -140,6 +159,7 @@ from booking.exceptions.handlers.validation_exception_handlers import (
     booking_completed_stay_not_ended_exception_handler,
     booking_guest_capacity_exceeded_exception_handler,
     booking_guest_id_proof_missing_exception_handler,
+    booking_guest_not_in_booking_exception_handler,
     booking_invalid_dates_exception_handler,
     booking_invalid_status_transition_exception_handler,
     booking_not_editable_exception_handler,
@@ -158,6 +178,8 @@ from booking.exceptions.handlers.validation_exception_handlers import (
     currency_unit_already_exists_exception_handler,
     currency_unit_in_use_exception_handler,
     currency_unit_numeric_code_already_exists_exception_handler,
+    guest_media_change_not_allowed_exception_handler,
+    guest_media_not_usable_exception_handler,
     organization_has_active_dependencies_exception_handler,
     organization_has_active_room_types_exception_handler,
     organization_has_active_rooms_exception_handler,
@@ -262,6 +284,10 @@ def get_exception_handlers() -> dict[Any, Any]:
         RoomAmenityNameUsedByDefaultException: room_amenity_name_used_by_default_exception_handler,
         OrganizationHasActiveRoomsException: organization_has_active_rooms_exception_handler,
         OrganizationHasActiveRoomTypesException: organization_has_active_room_types_exception_handler,
+        BookingCheckInMediaMissingException: booking_check_in_media_missing_exception_handler,
+        GuestMediaNotUsableException: guest_media_not_usable_exception_handler,
+        BookingGuestNotInBookingException: booking_guest_not_in_booking_exception_handler,
+        GuestMediaChangeNotAllowedException: guest_media_change_not_allowed_exception_handler,
 
         # Register MESSAGING QUEUE EXCEPTION handlers
         MQNotFoundException: mq_not_found_exception_handler,
@@ -273,4 +299,11 @@ def get_exception_handlers() -> dict[Any, Any]:
         InvalidFileKeyException: invalid_file_key_exception_handler,
         StorageOperationException: storage_operation_exception_handler,
         StorageUnavailableException: storage_unavailable_exception_handler,
+
+        # Register MEDIA EXCEPTION handlers
+        MediaFileTooLargeException: media_file_too_large_exception_handler,
+        MediaFileTypeNotAllowedException: media_file_type_not_allowed_exception_handler,
+        MediaFileEmptyException: media_file_empty_exception_handler,
+        MediaNotFoundException: media_not_found_exception_handler,
+        MediaOrganizationRequiredException: media_organization_required_exception_handler,
     }

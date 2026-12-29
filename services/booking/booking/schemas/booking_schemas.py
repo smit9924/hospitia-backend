@@ -30,6 +30,7 @@ from booking.types.enums import (
     BookingAction,
     BookingStatus,
     Gender,
+    GuestMediaType,
     IdProofType,
     UserType,
 )
@@ -202,6 +203,40 @@ class BookingTransitionRequest(BaseSchema):
     guid: UUID
 
 
+class GuestMediaInput(BaseSchema):
+    """
+    A file uploaded through the media library, to link to a guest as their
+    photo, ID front or ID back.
+    """
+
+    guest_guid: UUID
+    media_type: GuestMediaType
+    media_guid: UUID
+
+
+class BookingCheckInRequest(BaseSchema):
+    """
+    Request payload for checking in the booking identified by `guid`.
+
+    `media` links the uploaded guest photos and ID images to the guests: a
+    photo for every guest, and an ID front image (back optional) for every
+    guest with ID proof details.
+    """
+
+    guid: UUID
+    media: list[GuestMediaInput] = Field(default_factory=list, max_length=ROOM_TYPE_MAX_CAPACITY * len(GuestMediaType))
+
+
+class GuestMediaReplaceRequest(GuestMediaInput):
+    """
+    Request payload for replacing (or adding) the photo, ID front or ID back
+    of a guest of the checked-in booking identified by `guid`, with a newly
+    uploaded file.
+    """
+
+    guid: UUID
+
+
 class BookingCancelRequest(BaseSchema):
     """Request payload for cancelling the booking identified by `guid`, with an optional reason."""
 
@@ -234,10 +269,26 @@ class BookingRoomReference(BaseSchema):
     room_type: BookingRoomTypeReference
 
 
+class GuestMediaResponse(BaseSchema):
+    """
+    A guest's current photo or ID image. The file itself is read only through
+    the authorized media content endpoint, using `guid`; no URL is given.
+    """
+
+    guid: UUID
+    media_type: GuestMediaType
+    original_file_name: str
+    content_type: str
+    size_bytes: int
+    uploaded_at: datetime
+    uploaded_by: UserReference | None
+
+
 class BookingGuestResponse(BaseSchema):
     """
     A guest of a booking. `id_proof_number` is masked (e.g. "••••1234") in
-    listings and shown in full in the booking details.
+    listings and shown in full in the booking details. `media` lists the
+    guest's current photo and ID images (booking details only).
     """
 
     guid: UUID
@@ -251,6 +302,7 @@ class BookingGuestResponse(BaseSchema):
     id_proof_number: str | None
     address: AddressResponse
     address_same_as_primary: bool
+    media: list[GuestMediaResponse] = Field(default_factory=list)
 
 
 class BookingPrimaryGuestSummary(BaseSchema):

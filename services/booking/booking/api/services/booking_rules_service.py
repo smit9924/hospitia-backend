@@ -28,7 +28,12 @@ from booking.exceptions.definitions.validation_exceptions import (
     BookingStayTooLongException,
 )
 from booking.schemas.booking_schemas import Occupancy, StayLike
-from booking.types.enums import BookingAction, BookingStatus
+from booking.types.enums import (
+    BookingAction,
+    BookingStatus,
+    GuestMediaType,
+    MediaCategory,
+)
 
 # How far ahead a stay may start.
 BOOKING_MAX_DAYS_AHEAD = 730
@@ -206,6 +211,52 @@ def mask_id_proof_number(id_proof_number: str | None) -> str | None:
     return MASK_CHARACTER * hidden + id_proof_number[hidden:]
 
 
+# Media category each guest media type must be uploaded as.
+GUEST_MEDIA_CATEGORIES: dict[GuestMediaType, MediaCategory] = {
+    GuestMediaType.GUEST_PHOTO: MediaCategory.GUEST_PHOTO,
+    GuestMediaType.ID_PROOF_FRONT: MediaCategory.ID_PROOF,
+    GuestMediaType.ID_PROOF_BACK: MediaCategory.ID_PROOF,
+}
+
+
+def allowed_guest_media_types(*, has_id_proof: bool) -> set[GuestMediaType]:
+    """Media types a guest can have: a photo, plus ID images when the guest has ID proof details.
+
+    Parameters
+    ----------
+    has_id_proof : bool
+        Whether the guest's ID proof type and number are recorded.
+
+    Returns
+    -------
+    set[GuestMediaType]
+        The media types the guest may have.
+    """
+    if has_id_proof:
+        return set(GuestMediaType)
+    return {GuestMediaType.GUEST_PHOTO}
+
+
+def required_guest_media_types(*, has_id_proof: bool) -> set[GuestMediaType]:
+    """Media types a guest must have at check-in: a photo, plus the ID front when the guest has ID proof details.
+
+    The ID back is always optional.
+
+    Parameters
+    ----------
+    has_id_proof : bool
+        Whether the guest's ID proof type and number are recorded.
+
+    Returns
+    -------
+    set[GuestMediaType]
+        The media types the check-in must include for the guest.
+    """
+    if has_id_proof:
+        return {GuestMediaType.GUEST_PHOTO, GuestMediaType.ID_PROOF_FRONT}
+    return {GuestMediaType.GUEST_PHOTO}
+
+
 def can_check_in(*, status: BookingStatus, check_in_date: date, today: date) -> bool:
     """Whether a booking can be checked in on `today` (see `CHECK_IN_TIME_ZONE_TOLERANCE`)."""
     return status == BookingStatus.CONFIRMED and today >= check_in_date - CHECK_IN_TIME_ZONE_TOLERANCE
@@ -372,6 +423,9 @@ def find_occupancy[T: StayLike](bookings: Sequence[T], on_date: date) -> Occupan
 
 
 __all__ = [
+    "GUEST_MEDIA_CATEGORIES",
+    "allowed_guest_media_types",
+    "required_guest_media_types",
     "ACTIVE_BOOKING_STATUSES",
     "BOOKING_MAX_DAYS_AHEAD",
     "age_on",

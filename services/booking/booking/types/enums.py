@@ -276,3 +276,78 @@ class BookingAction(StrEnum):
     CHECK_IN = "check_in"
     CHECK_OUT = "check_out"
     CANCEL = "cancel"
+
+
+class MediaCategory(StrEnum):
+    """
+    What a stored media file is for; decides which file types an upload may
+    have. Stored as text in `media_library.category`.
+
+    Attributes
+    ----------
+    GUEST_PHOTO : str
+        A photo of a guest (images only).
+    ID_PROOF : str
+        An image or PDF of a guest's identity document.
+    """
+
+    GUEST_PHOTO = "guest_photo"
+    ID_PROOF = "id_proof"
+
+
+class MediaSource(StrEnum):
+    """
+    How a media file reached the system. Stored as text in `media_library.source`.
+
+    Attributes
+    ----------
+    CAMERA : str
+        Captured with the device camera in the browser.
+    UPLOAD : str
+        Chosen from the user's files.
+    """
+
+    CAMERA = "camera"
+    UPLOAD = "upload"
+
+
+class MediaStatus(StrEnum):
+    """
+    Lifecycle of a media file. Stored as text in `media_library.status`.
+
+    Attributes
+    ----------
+    PENDING : str
+        Uploaded but not yet linked to a record; never shown to anyone.
+    ACTIVE : str
+        Linked to a record and in use.
+    REPLACED : str
+        Was in use and has been replaced by a newer file; kept for history.
+    DELETED : str
+        Soft-deleted; the stored object is kept.
+    """
+
+    PENDING = "pending"
+    ACTIVE = "active"
+    REPLACED = "replaced"
+    DELETED = "deleted"
+
+
+class GuestMediaType(StrEnum):
+    """
+    Role of a media file for a booking guest. Stored as text in
+    `guest_media_mappings.media_type`.
+
+    Attributes
+    ----------
+    GUEST_PHOTO : str
+        The guest's photo, captured at check-in.
+    ID_PROOF_FRONT : str
+        Front side of the guest's identity document.
+    ID_PROOF_BACK : str
+        Back side of the guest's identity document (optional).
+    """
+
+    GUEST_PHOTO = "guest_photo"
+    ID_PROOF_FRONT = "id_proof_front"
+    ID_PROOF_BACK = "id_proof_back"

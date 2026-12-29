@@ -18,3 +18,11 @@ FILE_STORAGE_LIST_MAX_PAGE_SIZE = 1000
 # the same keys work everywhere.
 FILE_STORAGE_METADATA_SUFFIX = ".meta.json"
 FILE_STORAGE_TEMP_FILE_PREFIX = ".upload-"
+
+# Media library (booking.api.services.media_service)
+# Largest file a single media upload may have (5 MiB).
+MEDIA_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
+# Folder, relative to the storage base path, that holds guest photos and ID
+# images. Never served directly: the dev file server refuses it and files
+# only reach clients through the authorized media content endpoint.
+MEDIA_GUEST_STORAGE_PREFIX = "guest-media"
