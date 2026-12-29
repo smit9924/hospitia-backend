@@ -170,13 +170,3 @@ on it (optionally only under `prod/booking/*`).
 
 Messages never contain bucket names, paths or the base path; details are logged.
 Credentials and presigned URLs are never logged.
-
-### Tests
-
-```bash
-uv run pytest                    # unit tests: local storage on a temp folder, S3 with botocore's Stubber
-uv run pytest -m s3_integration  # opt-in: real bucket from the FILE_STORAGE_S3_* values in your .env
-```
-
-The integration test writes under `test/booking/<uuid>/` and deletes everything it
-created. Use a test bucket, never the production one.
