@@ -30,6 +30,7 @@ from booking.api.services.organization_user_mapping_service import (
 from booking.doc.not_found_exceptions_doc import NOT_FOUND_EXCEPTIONS_DOC
 from booking.doc.security_exceptions_doc import SECURITY_EXCEPTION_DOC
 from booking.doc.validation_exception_doc import VALIDATION_EXCEPTION_DOC
+from booking.doc.website_exceptions_doc import WEBSITE_EXCEPTIONS_DOC
 from booking.schemas.auth_schemas import ParsedJWTPayload
 from booking.schemas.organization_schemas import (
     ActiveOrganization,
@@ -60,9 +61,17 @@ _AUTH_RESPONSES = {
     **SECURITY_EXCEPTION_DOC["InvalidTokenException"],
 }
 
+# Errors of the subdomain chosen when an organization is created.
+_SUBDOMAIN_RESPONSES = {
+    **WEBSITE_EXCEPTIONS_DOC["DomainNameRequiredException"],
+    **WEBSITE_EXCEPTIONS_DOC["DomainNameInvalidException"],
+    **WEBSITE_EXCEPTIONS_DOC["DomainNameTakenException"],
+    **WEBSITE_EXCEPTIONS_DOC["DomainNameReservedException"],
+}
 
-@router.post("/create-by-admin", responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **VALIDATION_EXCEPTION_DOC["UserRoleMismatchForOrganizationException"]})
-@router.put("/create-by-admin", responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **VALIDATION_EXCEPTION_DOC["UserRoleMismatchForOrganizationException"]})
+
+@router.post("/create-by-admin", responses={**_AUTH_RESPONSES, **_SUBDOMAIN_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **VALIDATION_EXCEPTION_DOC["UserRoleMismatchForOrganizationException"]})
+@router.put("/create-by-admin", responses={**_AUTH_RESPONSES, **_SUBDOMAIN_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **VALIDATION_EXCEPTION_DOC["UserRoleMismatchForOrganizationException"]})
 async def upsert_organization_admin_route(
     session: SessionDep,
     payload: OrganizationCreateAdminRequest,
@@ -70,15 +79,16 @@ async def upsert_organization_admin_route(
 ) -> OrganizationResponse:
     """
     Create or update an organization as an Admin. On create, `ownerUserGuid`
-    is required and establishes the organization's initial OWNER mapping.
+    is required and establishes the organization's initial OWNER mapping,
+    and `subdomain` is required and becomes its permanent web address.
     """
     actor_user_id = get_user_id_from_user_guid(session=session, guid=token.parsed_subject.user_guid)
     organization = upsert_organization_as_admin(session=session, payload=payload, actor_user_id=actor_user_id)
     return build_organization_response(session=session, organization=organization)
 
 
-@router.post("/create-by-owner", responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"]})
-@router.put("/create-by-owner", responses={**_AUTH_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"]})
+@router.post("/create-by-owner", responses={**_AUTH_RESPONSES, **_SUBDOMAIN_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"]})
+@router.put("/create-by-owner", responses={**_AUTH_RESPONSES, **_SUBDOMAIN_RESPONSES, **NOT_FOUND_EXCEPTIONS_DOC["UserNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationTypeNotFoundException"], **NOT_FOUND_EXCEPTIONS_DOC["OrganizationNotFoundException"], **SECURITY_EXCEPTION_DOC["OrganizationAccessForbiddenException"]})
 async def upsert_organization_owner_route(
     session: SessionDep,
     payload: OrganizationCreateOwnerRequest,
@@ -86,7 +96,8 @@ async def upsert_organization_owner_route(
 ) -> OrganizationResponse:
     """
     Create or update an organization as its Owner. On create, the
-    authenticated Owner is automatically associated as OWNER.
+    authenticated Owner is automatically associated as OWNER, and
+    `subdomain` is required and becomes its permanent web address.
     """
     actor_user_id = get_user_id_from_user_guid(session=session, guid=token.parsed_subject.user_guid)
     organization = upsert_organization_as_owner(session=session, payload=payload, actor_user_id=actor_user_id)

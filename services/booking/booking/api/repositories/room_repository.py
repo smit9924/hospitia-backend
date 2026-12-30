@@ -302,6 +302,30 @@ def has_active_rooms_in_organization(*, session: Session, organization_id: int) 
     return session.exec(statement).one() > 0
 
 
+def count_active_rooms_by_room_type(*, session: Session, organization_id: int) -> dict[int, int]:
+    """Count the active rooms of each room type of one organization.
+
+    Parameters
+    ----------
+    session : Session
+        Active database session used to execute the query.
+    organization_id : int
+        Internal ID of the organization.
+
+    Returns
+    -------
+    dict[int, int]
+        Active room count per room type ID; room types without active rooms
+        are absent.
+    """
+    statement = (
+        select(Room.room_type_id, func.count())
+        .where(Room.organization_id == organization_id, _IS_ACTIVE)
+        .group_by(col(Room.room_type_id))
+    )
+    return dict(session.exec(statement).all())
+
+
 def list_active_rooms_of_organization(*, session: Session, organization_id: int) -> list[Room]:
     """List every active room of one organization for the floor chart.
 

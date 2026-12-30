@@ -189,7 +189,7 @@ def soft_delete_organization(*, session: Session, organization: Organization, ac
     session.commit()
 
 
-def _display_name(user: UsersReplica | None) -> str | None:
+def user_display_name(user: UsersReplica | None) -> str | None:
     """Build a display name from a user's name fields.
 
     Parameters
@@ -326,15 +326,15 @@ def _run_organization_list_query(
             guid=organization.guid,
             name=organization.name,
             organization_type_name=organization_type.name,
-            owner_display_name=_display_name(owner),
+            owner_display_name=user_display_name(owner),
             address_line_1=address.address_line_1,
             city=address.city,
             state=address.state,
             country=address.country,
             is_active=organization.is_active,
-            created_by_display_name=_display_name(created_by),
+            created_by_display_name=user_display_name(created_by),
             created_at=organization.created_at,
-            updated_by_display_name=_display_name(updated_by),
+            updated_by_display_name=user_display_name(updated_by),
             updated_at=organization.updated_at,
         )
         for organization, organization_type, address, owner, created_by, updated_by in rows

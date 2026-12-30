@@ -351,3 +351,55 @@ class GuestMediaType(StrEnum):
     GUEST_PHOTO = "guest_photo"
     ID_PROOF_FRONT = "id_proof_front"
     ID_PROOF_BACK = "id_proof_back"
+
+
+class WebsiteVersionStatus(StrEnum):
+    """
+    Lifecycle of a website version. Stored as text in `website_versions.status`.
+
+    Attributes
+    ----------
+    DRAFT : str
+        The website's single working copy; overwritten on every save.
+    PUBLISHED : str
+        The version visitors see. At most one per website.
+    ARCHIVED : str
+        An earlier published version, kept for preview and restore.
+    """
+
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    ARCHIVED = "archived"
+
+
+class WebsiteStatus(StrEnum):
+    """
+    Summary of an organization's website, shown in the admin website listing.
+
+    Attributes
+    ----------
+    NONE : str
+        No website has been created.
+    DRAFT_ONLY : str
+        A draft exists but nothing has been published.
+    PUBLISHED : str
+        Published, and the draft has no unpublished changes.
+    PUBLISHED_WITH_CHANGES : str
+        Published, and the draft has unpublished changes.
+    """
+
+    NONE = "none"
+    DRAFT_ONLY = "draft_only"
+    PUBLISHED = "published"
+    PUBLISHED_WITH_CHANGES = "published_with_changes"
+
+
+class WebsiteAssetFileType(StrEnum):
+    """
+    Image types accepted as website assets. Stored as text in
+    `website_assets.file_extension`.
+    """
+
+    JPEG = "jpg"
+    PNG = "png"
+    WEBP = "webp"

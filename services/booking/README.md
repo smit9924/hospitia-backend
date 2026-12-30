@@ -224,3 +224,105 @@ mapping with `is_current` false. The booking is reached through the guest.
 | `BookingGuestNotInBookingException` | `BOOKING_GUEST_NOT_IN_BOOKING` (2070) | 400 |
 | `GuestMediaChangeNotAllowedException` | `GUEST_MEDIA_CHANGE_NOT_ALLOWED` (2071) | 409 |
 | `MediaOrganizationRequiredException` | `MEDIA_ORGANIZATION_REQUIRED` (2072) | 400 |
+
+## Domain names and organization websites
+
+Every organization has a permanent subdomain, its web address
+(`<subdomain>.hospitia.in`, locally `<subdomain>.main-client.localhost`), and
+can publish a website built in the frontend's website builder (GrapesJS).
+
+### Domain names
+
+- **Table `domain_names`:** GUID, `name` (the lowercase label only, unique) and
+  `is_reserved`. **Table `organization_domain_name_mappings`:** one name per
+  organization and one organization per name (both unique).
+- **Rules** (`domain_name_rules`): 3–30 characters of `a-z`, `0-9` and `-`,
+  starting with a letter, ending with a letter or digit, no `--`. Input is
+  trimmed and lowercased.
+- **Chosen at creation, never changed:** `subdomain` is required by
+  `/organization/create-by-owner` and `/organization/create-by-admin` on
+  create and ignored on update. The name and its mapping are created in the
+  organization's transaction; a name taken by a concurrent request returns
+  `DOMAIN_NAME_TAKEN`, never a server error. Reserved names can't be used by
+  anyone, admins included. `OrganizationResponse` has `subdomain` and `websiteUrl`.
+- **Reserved names:** the migration reserves platform names (`www`, `api`,
+  `auth`, `booking`, `admin`, …; see `DOMAIN_NAME_PLATFORM_RESERVED`). Admins
+  add and remove reservations.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/domain-name/check-availability?name=` | Admin, Owner | 204 when the name can be used; otherwise invalid, taken or reserved |
+| `GET` | `/domain-name/list` | Admin | Paged names (`searchTerm` matches the name or the organization's name; `isReserved` filters) with the assigned organization |
+| `POST` | `/domain-name/reserved` | Admin | Reserve `{ name }` |
+| `DELETE` | `/domain-name/reserved?guid=` | Admin | Remove a reservation (refused for names that aren't reserved) |
+
+### Websites
+
+- **Table `websites`:** one per organization, with `has_unpublished_changes`.
+  **Table `website_versions`:** one `draft` (overwritten on save, with a
+  `revision` counter), at most one `published` version, and `archived`
+  earlier ones, numbered 1, 2, 3, … in publish order. Partial unique indexes
+  enforce one draft and one published version per website.
+  **Table `website_assets`:** images uploaded for the website (public).
+- **Storage:** content lives in the file storage, never in the database.
+  - `websites/<domain name guid>/<version guid>.json`: `{schemaVersion,
+    projectData, html, css}` (GrapesJS project data to reopen the editor, and
+    the exported HTML/CSS to show the page).
+  - `websites/<domain name guid>/assets/<asset guid>.<ext>`: images.
+- **Live blocks:** pages store placeholders such as
+  `<section data-hospitia-block="room-types" data-show-price="true">` with no
+  data copied in; the frontend fills them with current data when the page is
+  shown, so price or room changes appear without publishing again.
+- **Lifecycle:** create (from a starter template) → save draft (refused when
+  `baseRevision` is outdated) → publish (copies the draft into a new numbered
+  version; the previous one is archived) → restore (copies a published or
+  archived version into the draft; nothing is published).
+- **Safety:** saved HTML/CSS may not contain scripts, iframes, objects,
+  embeds, `base`/`meta`/`link` tags, inline event handlers or `javascript:`
+  URLs, and is at most 2 MB (`WEBSITE_CONTENT_MAX_BYTES`). Frontends must still
+  show pages only in a sandboxed iframe without scripts.
+- **Scope:** owners and managers manage the website of their active
+  organization; admins send `organizationGuid` (any active organization).
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/website/list-for-admin` | Admin | Active organizations with subdomain and website status (`none`, `draft_only`, `published`, `published_with_changes`) |
+| `GET` | `/website` | Admin, Owner, Manager | Overview: address, draft, live version, published history |
+| `POST` | `/website` | Admin, Owner, Manager | Create the website with its first draft `{projectData, html, css}` |
+| `GET` / `PUT` | `/website/draft` | Admin, Owner, Manager | Read / save the draft (`PUT` body adds `baseRevision`) |
+| `POST` | `/website/publish` | Admin, Owner, Manager | Publish the draft |
+| `GET` | `/website/version?guid=` | Admin, Owner, Manager | Any version's content, for preview |
+| `POST` | `/website/version/restore` | Admin, Owner, Manager | Copy version `{guid}` into the draft |
+| `POST` | `/website/asset/upload` | Admin, Owner, Manager | Multipart `file` (JPEG, PNG or WebP, ≤ 5 MB, detected from content); returns its public `url` |
+| `GET` | `/website/live-data` | Admin, Owner, Manager | Current data for the live blocks (for the builder and previews) |
+| `GET` | `/public/website?subdomain=` | **Public** | Published HTML/CSS plus live data: organization name, description, address, active room types (price, currency, capacity, amenities, active room count) |
+| `GET` | `/public/website/asset?subdomain=&guid=` | **Public** | Streams a website image; cached for a year |
+
+Settings: `ORGANIZATION_SITE_URL_TEMPLATE` (e.g. `https://{subdomain}.hospitia.in`),
+`PUBLIC_API_BASE_URL` (used in image links) and `ALLOWED_ORIGIN_REGEX`
+(CORS for site origins, e.g. `^https://[a-z0-9-]+\.hospitia\.in$`).
+
+| Exception | Code | HTTP |
+|---|---|---|
+| `DomainNameInvalidException` | `DOMAIN_NAME_INVALID` (2073) | 400 |
+| `DomainNameTakenException` | `DOMAIN_NAME_TAKEN` (2074) | 409 |
+| `DomainNameReservedException` | `DOMAIN_NAME_RESERVED` (2075) | 409 |
+| `DomainNameRequiredException` | `DOMAIN_NAME_REQUIRED` (2076) | 400 |
+| `DomainNameNotFoundException` | `DOMAIN_NAME_NOT_FOUND` (2077) | 404 |
+| `DomainNameNotReservedException` | `DOMAIN_NAME_NOT_RESERVED` (2078) | 409 |
+| `DomainNameAssignedException` | `DOMAIN_NAME_ASSIGNED` (2079) | 409 |
+| `OrganizationSubdomainMissingException` | `ORGANIZATION_SUBDOMAIN_MISSING` (2080) | 409 |
+| `WebsiteNotFoundException` | `WEBSITE_NOT_FOUND` (2081) | 404 |
+| `WebsiteAlreadyExistsException` | `WEBSITE_ALREADY_EXISTS` (2082) | 409 |
+| `WebsiteDraftConflictException` | `WEBSITE_DRAFT_CONFLICT` (2083) | 409 |
+| `WebsiteNothingToPublishException` | `WEBSITE_NOTHING_TO_PUBLISH` (2084) | 409 |
+| `WebsiteVersionNotFoundException` | `WEBSITE_VERSION_NOT_FOUND` (2085) | 404 |
+| `WebsiteContentTooLargeException` | `WEBSITE_CONTENT_TOO_LARGE` (2086) | 413 |
+| `WebsiteContentNotAllowedException` | `WEBSITE_CONTENT_NOT_ALLOWED` (2087) | 400 |
+| `WebsiteAssetTypeNotAllowedException` | `WEBSITE_ASSET_TYPE_NOT_ALLOWED` (2088) | 400 |
+| `WebsiteAssetTooLargeException` | `WEBSITE_ASSET_TOO_LARGE` (2089) | 413 |
+| `WebsiteAssetEmptyException` | `WEBSITE_ASSET_EMPTY` (2090) | 400 |
+| `PublicSiteNotFoundException` | `PUBLIC_SITE_NOT_FOUND` (2091) | 404 |
+| `PublicSiteNotPublishedException` | `PUBLIC_SITE_NOT_PUBLISHED` (2092) | 404 |
+| `PublicSiteAssetNotFoundException` | `PUBLIC_SITE_ASSET_NOT_FOUND` (2093) | 404 |
+| `WebsiteOrganizationRequiredException` | `WEBSITE_ORGANIZATION_REQUIRED` (2094) | 400 |

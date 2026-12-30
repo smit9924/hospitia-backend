@@ -35,6 +35,11 @@ from booking.api.repositories.user_repository import (
     get_user_replica_by_guid,
     get_user_replica_by_id,
 )
+from booking.api.services.domain_name_rules import build_site_url
+from booking.api.services.domain_name_service import (
+    assign_domain_name_to_organization,
+    get_organization_subdomain,
+)
 from booking.database.models.address import Address
 from booking.database.models.organization import Organization
 from booking.database.models.organization_user_mapping import OrganizationUserMapping
@@ -107,13 +112,14 @@ def create_organization_with_owner(
     description: str | None,
     organization_type_id: int,
     address_input: AddressInput,
+    subdomain: str | None,
     owner_user_id: int,
     actor_user_id: int,
 ) -> Organization:
     """
-    Create an organization, its address, and the initial active OWNER
-    mapping, all within a single transaction. An organization is never
-    persisted without its address and owner mapping.
+    Create an organization, its address, its domain name and the initial
+    active OWNER mapping, all within a single transaction. An organization
+    is never persisted without its address, domain name and owner mapping.
 
     Parameters
     ----------
@@ -127,6 +133,8 @@ def create_organization_with_owner(
         Internal ID of the organization type.
     address_input : AddressInput
         Address data for the organization.
+    subdomain : str | None
+        The organization's permanent web address label; required.
     owner_user_id : int
         Internal ID of the initial owner.
     actor_user_id : int
@@ -139,6 +147,8 @@ def create_organization_with_owner(
 
     Raises
     ------
+    DomainNameRequiredException, DomainNameInvalidException, DomainNameReservedException, DomainNameTakenException
+        If the subdomain is missing or can't be used.
     SQLAlchemyError
         If the database transaction cannot be flushed, committed, or refreshed.
     """
@@ -173,7 +183,11 @@ def create_organization_with_owner(
     )
     session.add(mapping)
 
-    session.commit()  # organization + address + owner mapping succeed or fail together
+    assign_domain_name_to_organization(
+        session=session, organization_id=organization.id, name=subdomain, actor_user_id=actor_user_id
+    )
+
+    session.commit()  # organization + address + domain name + owner mapping succeed or fail together
     session.refresh(organization)
     return organization
 
@@ -340,6 +354,7 @@ def upsert_organization_as_admin(
             description=payload.description,
             organization_type_id=organization_type.id,
             address_input=payload.address,
+            subdomain=payload.subdomain,
             owner_user_id=owner_replica.id,
             actor_user_id=actor_user_id,
         )
@@ -406,6 +421,7 @@ def upsert_organization_as_owner(
             description=payload.description,
             organization_type_id=organization_type.id,
             address_input=payload.address,
+            subdomain=payload.subdomain,
             owner_user_id=actor_user_id,
             actor_user_id=actor_user_id,
         )
@@ -679,6 +695,7 @@ def build_organization_response(*, session: Session, organization: Organization)
     owner = get_user_replica_by_id(session=session, user_id=owner_mapping.user_id) if owner_mapping else None
     created_by = get_user_replica_by_id(session=session, user_id=organization.created_by)
     updated_by = get_user_replica_by_id(session=session, user_id=organization.updated_by)
+    subdomain = get_organization_subdomain(session=session, organization_id=organization_id)
 
     return OrganizationResponse(
         guid=organization_guid,
@@ -690,6 +707,8 @@ def build_organization_response(*, session: Session, organization: Organization)
         ),
         address=AddressResponse.model_validate(organization.address, from_attributes=True),
         owner=_to_member_summary(owner),
+        subdomain=subdomain,
+        website_url=build_site_url(subdomain) if subdomain else None,
         created_by=_to_member_summary(created_by),
         updated_by=_to_member_summary(updated_by),
         created_at=organization.created_at,

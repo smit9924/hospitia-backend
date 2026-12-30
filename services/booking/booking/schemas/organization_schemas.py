@@ -40,6 +40,9 @@ class OrganizationCreateAdminRequest(BaseSchema):
     is required to establish the initial OWNER mapping. When `guid` is
     present, the organization is updated; `owner_user_guid` is ignored on
     update (ownership transfer is performed via `/organization/owner`).
+
+    `subdomain` is required on create and ignored on update: an
+    organization's web address never changes.
     """
 
     guid: UUID | None = None
@@ -48,6 +51,7 @@ class OrganizationCreateAdminRequest(BaseSchema):
     organization_type_guid: UUID
     address: AddressInput
     owner_user_guid: UUID
+    subdomain: str | None = Field(default=None, max_length=100)
     is_active: bool = True
 
 
@@ -55,6 +59,9 @@ class OrganizationCreateOwnerRequest(BaseSchema):
     """
     Request payload for an Owner to create or update their own organization.
     The authenticated Owner is automatically associated as OWNER on create.
+
+    `subdomain` is required on create and ignored on update: an
+    organization's web address never changes.
     """
 
     guid: UUID | None = None
@@ -62,6 +69,7 @@ class OrganizationCreateOwnerRequest(BaseSchema):
     description: str | None = Field(default=None, max_length=1000)
     organization_type_guid: UUID
     address: AddressInput
+    subdomain: str | None = Field(default=None, max_length=100)
     is_active: bool = True
 
 
@@ -73,6 +81,9 @@ class OrganizationResponse(BaseSchema):
     organization_type: OrganizationTypeResponse
     address: AddressResponse
     owner: OrganizationMemberSummary | None
+    # None only for organizations created before domain names existed.
+    subdomain: str | None
+    website_url: str | None
     created_by: OrganizationMemberSummary | None
     updated_by: OrganizationMemberSummary | None
     created_at: datetime

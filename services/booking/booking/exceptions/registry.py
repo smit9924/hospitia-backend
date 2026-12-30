@@ -14,6 +14,15 @@ from jwt import (
     MissingRequiredClaimError,
 )
 
+from booking.exceptions.definitions.domain_name_exceptions import (
+    DomainNameAssignedException,
+    DomainNameInvalidException,
+    DomainNameNotFoundException,
+    DomainNameNotReservedException,
+    DomainNameRequiredException,
+    DomainNameReservedException,
+    DomainNameTakenException,
+)
 from booking.exceptions.definitions.media_exceptions import (
     MediaFileEmptyException,
     MediaFileTooLargeException,
@@ -100,6 +109,32 @@ from booking.exceptions.definitions.validation_exceptions import (
     RoomTypeNotAvailableForRoomException,
     RoomTypeOrganizationRequiredException,
     UserRoleMismatchForOrganizationException,
+)
+from booking.exceptions.definitions.website_exceptions import (
+    OrganizationSubdomainMissingException,
+    PublicSiteAssetNotFoundException,
+    PublicSiteNotFoundException,
+    PublicSiteNotPublishedException,
+    WebsiteAlreadyExistsException,
+    WebsiteAssetEmptyException,
+    WebsiteAssetTooLargeException,
+    WebsiteAssetTypeNotAllowedException,
+    WebsiteContentNotAllowedException,
+    WebsiteContentTooLargeException,
+    WebsiteDraftConflictException,
+    WebsiteNotFoundException,
+    WebsiteNothingToPublishException,
+    WebsiteOrganizationRequiredException,
+    WebsiteVersionNotFoundException,
+)
+from booking.exceptions.handlers.domain_name_exceptions_handlers import (
+    domain_name_assigned_exception_handler,
+    domain_name_invalid_exception_handler,
+    domain_name_not_found_exception_handler,
+    domain_name_not_reserved_exception_handler,
+    domain_name_required_exception_handler,
+    domain_name_reserved_exception_handler,
+    domain_name_taken_exception_handler,
 )
 from booking.exceptions.handlers.media_exceptions_handlers import (
     media_file_empty_exception_handler,
@@ -198,6 +233,23 @@ from booking.exceptions.handlers.validation_exception_handlers import (
     room_type_not_available_for_room_exception_handler,
     room_type_organization_required_exception_handler,
     user_role_mismatch_for_organization_exception_handler,
+)
+from booking.exceptions.handlers.website_exceptions_handlers import (
+    organization_subdomain_missing_exception_handler,
+    public_site_asset_not_found_exception_handler,
+    public_site_not_found_exception_handler,
+    public_site_not_published_exception_handler,
+    website_already_exists_exception_handler,
+    website_asset_empty_exception_handler,
+    website_asset_too_large_exception_handler,
+    website_asset_type_not_allowed_exception_handler,
+    website_content_not_allowed_exception_handler,
+    website_content_too_large_exception_handler,
+    website_draft_conflict_exception_handler,
+    website_not_found_exception_handler,
+    website_nothing_to_publish_exception_handler,
+    website_organization_required_exception_handler,
+    website_version_not_found_exception_handler,
 )
 
 
@@ -306,4 +358,28 @@ def get_exception_handlers() -> dict[Any, Any]:
         MediaFileEmptyException: media_file_empty_exception_handler,
         MediaNotFoundException: media_not_found_exception_handler,
         MediaOrganizationRequiredException: media_organization_required_exception_handler,
+
+        # Register DOMAIN NAME and WEBSITE EXCEPTION handlers
+        DomainNameInvalidException: domain_name_invalid_exception_handler,
+        DomainNameTakenException: domain_name_taken_exception_handler,
+        DomainNameReservedException: domain_name_reserved_exception_handler,
+        DomainNameRequiredException: domain_name_required_exception_handler,
+        DomainNameNotFoundException: domain_name_not_found_exception_handler,
+        DomainNameNotReservedException: domain_name_not_reserved_exception_handler,
+        DomainNameAssignedException: domain_name_assigned_exception_handler,
+        OrganizationSubdomainMissingException: organization_subdomain_missing_exception_handler,
+        WebsiteNotFoundException: website_not_found_exception_handler,
+        WebsiteAlreadyExistsException: website_already_exists_exception_handler,
+        WebsiteDraftConflictException: website_draft_conflict_exception_handler,
+        WebsiteNothingToPublishException: website_nothing_to_publish_exception_handler,
+        WebsiteVersionNotFoundException: website_version_not_found_exception_handler,
+        WebsiteContentTooLargeException: website_content_too_large_exception_handler,
+        WebsiteContentNotAllowedException: website_content_not_allowed_exception_handler,
+        WebsiteAssetTypeNotAllowedException: website_asset_type_not_allowed_exception_handler,
+        WebsiteAssetTooLargeException: website_asset_too_large_exception_handler,
+        WebsiteAssetEmptyException: website_asset_empty_exception_handler,
+        PublicSiteNotFoundException: public_site_not_found_exception_handler,
+        PublicSiteNotPublishedException: public_site_not_published_exception_handler,
+        PublicSiteAssetNotFoundException: public_site_asset_not_found_exception_handler,
+        WebsiteOrganizationRequiredException: website_organization_required_exception_handler,
     }
