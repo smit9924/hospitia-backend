@@ -662,4 +662,124 @@ VALIDATION_EXCEPTION_DOC = {
             },
         }
     },
+    "MediaFileTooLargeException": {
+        413: {
+            "description": "The file is larger than the allowed size.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The file is larger than the allowed size.",
+                        "errorCode": ErrorCodes.MEDIA_FILE_TOO_LARGE,
+                    }
+                }
+            },
+        }
+    },
+    "MediaFileTypeNotAllowedException": {
+        415: {
+            "description": "This file type is not allowed here.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "This file type is not allowed here.",
+                        "errorCode": ErrorCodes.MEDIA_FILE_TYPE_NOT_ALLOWED,
+                    }
+                }
+            },
+        }
+    },
+    "MediaFileEmptyException": {
+        400: {
+            "description": "The file is empty.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The file is empty.",
+                        "errorCode": ErrorCodes.MEDIA_FILE_EMPTY,
+                    }
+                }
+            },
+        }
+    },
+    "MediaOrganizationRequiredException": {
+        400: {
+            "description": "Choose the organization the file belongs to.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Choose the organization the file belongs to.",
+                        "errorCode": ErrorCodes.MEDIA_ORGANIZATION_REQUIRED,
+                    }
+                }
+            },
+        }
+    },
+    "BookingCheckInMediaMissingException": {
+        400: {
+            "description": "Add every required guest photo and ID image before checking in.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Add every required guest photo and ID image before checking in.",
+                        "errorCode": ErrorCodes.BOOKING_CHECK_IN_MEDIA_MISSING,
+                    }
+                }
+            },
+        }
+    },
+    "GuestMediaNotUsableException": {
+        409: {
+            "description": "A file can't be used for this guest.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "A file can't be used for this guest.",
+                        "errorCode": ErrorCodes.GUEST_MEDIA_NOT_USABLE,
+                    }
+                }
+            },
+        }
+    },
+    "BookingGuestNotInBookingException": {
+        400: {
+            "description": "The guest does not belong to this booking.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The guest does not belong to this booking.",
+                        "errorCode": ErrorCodes.BOOKING_GUEST_NOT_IN_BOOKING,
+                    }
+                }
+            },
+        }
+    },
+    "GuestMediaChangeNotAllowedException": {
+        409: {
+            "description": "Guest photos and ID images can only be changed while the booking is checked in.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "Guest photos and ID images can only be changed while the booking is checked in.",
+                        "errorCode": ErrorCodes.GUEST_MEDIA_CHANGE_NOT_ALLOWED,
+                    }
+                }
+            },
+        }
+    },
 }

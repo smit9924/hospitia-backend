@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     ALLOWED_CREDENTIALS: bool = ... # type: ignore
     ALLOWED_METHODS: list[str] = ... # type: ignore
     ALLOWED_HEADERS: list[str] = ... # type: ignore
+    # Regular expression of extra allowed origins: the organization websites
+    # (`<subdomain>.<site suffix>`), which can't be listed one by one.
+    ALLOWED_ORIGIN_REGEX: str | None = None
+
+    # Organization websites. `{subdomain}` is replaced by the organization's
+    # domain name, e.g. `https://{subdomain}.hospitia.in`.
+    ORGANIZATION_SITE_URL_TEMPLATE: str = ... # type: ignore
+    # Public base URL of this service's API (including the version prefix),
+    # used to build the links of public website images.
+    PUBLIC_API_BASE_URL: str = ... # type: ignore
 
     # Postgres configuration
     POSTGRES_SERVER: str = ... # type: ignore
