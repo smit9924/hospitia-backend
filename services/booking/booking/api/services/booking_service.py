@@ -56,6 +56,12 @@ from booking.api.services.country_service import (
     ensure_contact_number_length,
     lock_contact_number_countries,
 )
+from booking.api.services.guest_media_service import (
+    bind_check_in_media,
+    get_guest_media_responses,
+    release_guest_media,
+    replace_guest_media_file,
+)
 from booking.api.services.organization_service import (
     get_active_organization_or_raise,
     get_member_active_organization_id,
@@ -72,6 +78,7 @@ from booking.exceptions.definitions.not_found_exceptions import (
 )
 from booking.exceptions.definitions.validation_exceptions import (
     BookingGuestIdProofMissingException,
+    BookingGuestNotInBookingException,
     BookingOrganizationRequiredException,
     BookingPrimaryGuestDetailsMissingException,
     BookingPrimaryGuestRequiredException,
@@ -79,6 +86,7 @@ from booking.exceptions.definitions.validation_exceptions import (
     BookingRoomOutOfServiceException,
     BookingRoomUnavailableException,
     BookingRoomUnderMaintenanceException,
+    GuestMediaChangeNotAllowedException,
     RoomHasActiveBookingsException,
 )
 from booking.schemas.booking_schemas import (
@@ -86,6 +94,7 @@ from booking.schemas.booking_schemas import (
     AvailableRoomsQueryParams,
     AvailableRoomTypeReference,
     BookingCancelRequest,
+    BookingCheckInRequest,
     BookingCreateRequest,
     BookingDetailResponse,
     BookingGuestInput,
@@ -102,6 +111,8 @@ from booking.schemas.booking_schemas import (
     BookingTodaySummaryResponse,
     BookingTransitionRequest,
     BookingUpdateRequest,
+    GuestMediaReplaceRequest,
+    GuestMediaResponse,
     RoomOccupancy,
     UserReference,
 )
@@ -140,11 +151,17 @@ def _to_room_reference(room: Room) -> BookingRoomReference:
     )
 
 
-def _to_guest_response(guest: GuestDetail, *, mask_id_proof: bool) -> BookingGuestResponse:
+def _to_guest_response(
+    guest: GuestDetail,
+    *,
+    mask_id_proof: bool,
+    media: list[GuestMediaResponse] | None = None,
+) -> BookingGuestResponse:
     """Build a guest response, masking the ID proof number when asked."""
     response = BookingGuestResponse.model_validate(guest, from_attributes=True)
     if mask_id_proof:
         response.id_proof_number = booking_rules_service.mask_id_proof_number(guest.id_proof_number)
+    response.media = media or []
     return response
 
 
@@ -182,8 +199,10 @@ def _split_guests(mappings: list[BookingGuestMapping]) -> tuple[GuestDetail | No
 
 
 def _to_detail_response(*, session: Session, booking: Booking) -> BookingDetailResponse:
-    """Build the booking details: everything, with guests and full ID numbers."""
+    """Build the booking details: everything, with guests, full ID numbers and guest media."""
     primary, secondary = _split_guests(list_booking_guests(session=session, booking_ids=[booking.id]))  # type: ignore[list-item]
+    guest_ids = [guest.id for guest in ([primary] if primary else []) + secondary]
+    media_by_guest = get_guest_media_responses(session=session, guest_ids=guest_ids)  # type: ignore[arg-type]
     return BookingDetailResponse(
         **_summary_fields(booking, utc_today()),  # type: ignore[arg-type]
         notes=booking.notes,
@@ -195,8 +214,15 @@ def _to_detail_response(*, session: Session, booking: Booking) -> BookingDetailR
         cancelled_at=booking.cancelled_at,
         cancelled_by=_to_user_reference(booking.cancelled_user),
         cancellation_reason=booking.cancellation_reason,
-        primary_guest=_to_guest_response(primary, mask_id_proof=False) if primary else None,
-        secondary_guests=[_to_guest_response(guest, mask_id_proof=False) for guest in secondary],
+        primary_guest=(
+            _to_guest_response(primary, mask_id_proof=False, media=media_by_guest.get(primary.id))  # type: ignore[arg-type]
+            if primary
+            else None
+        ),
+        secondary_guests=[
+            _to_guest_response(guest, mask_id_proof=False, media=media_by_guest.get(guest.id))  # type: ignore[arg-type]
+            for guest in secondary
+        ],
     )
 
 
@@ -638,6 +664,7 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
                 check_out_date=payload.check_out_date,
                 exclude_booking_id=booking.id,
             )
+        _release_media_of_removed_guests(session=session, booking=booking, guests=guests, actor_id=actor.user_id)
         replace_booking_guests(session=session, booking=booking, guests=guests, actor_id=actor.user_id)
         booking = save_booking(session=session, booking=booking)
 
@@ -647,6 +674,77 @@ def update_booking(*, session: Session, actor: OrganizationScopedActor, payload:
         previous=previous_stay,
     )
     return _to_detail_response(session=session, booking=booking)
+
+
+def _release_media_of_removed_guests(
+    *,
+    session: Session,
+    booking: Booking,
+    guests: list[BookingGuestEntry],
+    actor_id: int,
+) -> None:
+    """Unlink the photos and ID images of the guests an update removes, before they are deleted.
+
+    A guest is kept when the update names it by GUID (see `replace_booking_guests`).
+    """
+    kept_guids = {entry.data.guid for entry in guests if entry.data.guid is not None}
+    removed_guest_ids = [
+        mapping.guest_id
+        for mapping in list_booking_guests(session=session, booking_ids=[booking.id])  # type: ignore[list-item]
+        if mapping.guest.guid not in kept_guids
+    ]
+    release_guest_media(
+        session=session,
+        organization_id=booking.organization_id,
+        guest_ids=removed_guest_ids,
+        actor_id=actor_id,
+    )
+
+
+def replace_guest_media(
+    *,
+    session: Session,
+    actor: OrganizationScopedActor,
+    payload: GuestMediaReplaceRequest,
+) -> BookingDetailResponse:
+    """Replace (or add) a guest's photo, ID front or ID back while the booking is checked in.
+
+    The previous file stays stored and is marked `replaced`.
+
+    Raises
+    ------
+    BookingNotFoundException
+        If the booking is missing or not visible to the actor.
+    GuestMediaChangeNotAllowedException
+        If the booking is not checked in.
+    BookingGuestNotInBookingException
+        If the guest is not a guest of the booking.
+    GuestMediaNotUsableException
+        If the file can't be used for the guest (see `replace_guest_media_file`).
+    """
+    booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
+    if booking.status != BookingStatus.CHECKED_IN:
+        raise GuestMediaChangeNotAllowedException()
+    guest = next(
+        (
+            mapping.guest
+            for mapping in list_booking_guests(session=session, booking_ids=[booking.id])  # type: ignore[list-item]
+            if mapping.guest.guid == payload.guest_guid
+        ),
+        None,
+    )
+    if guest is None:
+        raise BookingGuestNotInBookingException()
+    replace_guest_media_file(
+        session=session,
+        organization_id=booking.organization_id,
+        guest=guest,
+        media_type=payload.media_type,
+        media_guid=payload.media_guid,
+        actor_id=actor.user_id,
+    )
+    booking.updated_by = actor.user_id
+    return _to_detail_response(session=session, booking=save_booking(session=session, booking=booking))
 
 
 def get_booking(*, session: Session, actor: OrganizationScopedActor, guid: UUID) -> BookingDetailResponse:
@@ -753,21 +851,34 @@ def list_available_rooms(
     ]
 
 
-def check_in_booking(*, session: Session, actor: OrganizationScopedActor, payload: BookingTransitionRequest) -> BookingDetailResponse:
-    """Mark a confirmed booking's guests as arrived.
+def check_in_booking(*, session: Session, actor: OrganizationScopedActor, payload: BookingCheckInRequest) -> BookingDetailResponse:
+    """Mark a confirmed booking's guests as arrived, with their photos and ID images.
+
+    The uploaded files are linked to the guests and the booking is checked
+    in together, in one transaction.
 
     Raises
     ------
     BookingNotFoundException
         If the booking is missing or not visible to the actor.
-    BookingInvalidStatusTransitionException
+    BookingInvalidStatusTransitionException, BookingCheckInTooEarlyException
         If the booking is not confirmed or its check-in date has not come.
+    BookingGuestNotInBookingException, GuestMediaNotUsableException, BookingCheckInMediaMissingException
+        If the files sent don't fit the booking's guests (see `bind_check_in_media`).
     """
     booking = _get_visible_booking_or_raise(session=session, actor=actor, guid=payload.guid)
     booking_rules_service.ensure_can_check_in(
         status=booking.status,
         check_in_date=booking.check_in_date,
         today=utc_today(),
+    )
+    guests = [mapping.guest for mapping in list_booking_guests(session=session, booking_ids=[booking.id])]  # type: ignore[list-item]
+    bind_check_in_media(
+        session=session,
+        organization_id=booking.organization_id,
+        guests=guests,
+        media_inputs=payload.media,
+        actor_id=actor.user_id,
     )
     booking.status = BookingStatus.CHECKED_IN
     booking.checked_in_at = _now()

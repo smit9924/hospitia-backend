@@ -152,4 +152,19 @@ NOT_FOUND_EXCEPTIONS_DOC = {
             },
         }
     },
+    "MediaNotFoundException": {
+        404: {
+            "description": "The requested file was not found.",
+            "model": ApiErrorResponse[None],
+            "content": {
+                "application/json": {
+                    "example": {
+                        "metadata": None,
+                        "message": "The requested file was not found.",
+                        "errorCode": ErrorCodes.MEDIA_NOT_FOUND,
+                    }
+                }
+            },
+        }
+    },
 }

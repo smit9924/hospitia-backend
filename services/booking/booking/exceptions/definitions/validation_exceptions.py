@@ -536,3 +536,51 @@ class ContactNumberInvalidLengthException(BaseException):
         message: str = "The contact number doesn't have the right number of digits for its country."
     ) -> None:
         super().__init__(ErrorCodes.CONTACT_NUMBER_INVALID_LENGTH, message)
+
+
+class BookingCheckInMediaMissingException(BaseException):
+    """
+    Raised when a check-in does not include a guest photo for every guest and an ID front image for every guest with ID proof details.
+    """
+
+    def __init__(
+        self,
+        message: str = "Add every required guest photo and ID image before checking in."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_CHECK_IN_MEDIA_MISSING, message)
+
+
+class GuestMediaNotUsableException(BaseException):
+    """
+    Raised when a media file sent for a guest is unknown, already in use, from another organization, of the wrong category, or listed twice.
+    """
+
+    def __init__(
+        self,
+        message: str = "A file can't be used for this guest."
+    ) -> None:
+        super().__init__(ErrorCodes.GUEST_MEDIA_NOT_USABLE, message)
+
+
+class BookingGuestNotInBookingException(BaseException):
+    """
+    Raised when a guest GUID sent with a booking action is not a guest of that booking.
+    """
+
+    def __init__(
+        self,
+        message: str = "The guest does not belong to this booking."
+    ) -> None:
+        super().__init__(ErrorCodes.BOOKING_GUEST_NOT_IN_BOOKING, message)
+
+
+class GuestMediaChangeNotAllowedException(BaseException):
+    """
+    Raised when a guest's photo or ID image is replaced on a booking that is not checked in.
+    """
+
+    def __init__(
+        self,
+        message: str = "Guest photos and ID images can only be changed while the booking is checked in."
+    ) -> None:
+        super().__init__(ErrorCodes.GUEST_MEDIA_CHANGE_NOT_ALLOWED, message)

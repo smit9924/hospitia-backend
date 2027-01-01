@@ -13,6 +13,7 @@ from booking.api.services.booking_service import (
     get_today_summary,
     list_available_rooms,
     list_bookings,
+    replace_guest_media,
     update_booking,
 )
 from booking.doc.not_found_exceptions_doc import NOT_FOUND_EXCEPTIONS_DOC
@@ -22,6 +23,7 @@ from booking.schemas.booking_schemas import (
     AvailableRoom,
     AvailableRoomsQueryParams,
     BookingCancelRequest,
+    BookingCheckInRequest,
     BookingCreateRequest,
     BookingDetailResponse,
     BookingListQueryParams,
@@ -30,6 +32,7 @@ from booking.schemas.booking_schemas import (
     BookingTodaySummaryResponse,
     BookingTransitionRequest,
     BookingUpdateRequest,
+    GuestMediaReplaceRequest,
 )
 from booking.schemas.organization_schemas import OrganizationScopedActor
 from booking.types.enums import UserType
@@ -157,16 +160,53 @@ async def list_available_rooms_route(
     return list_available_rooms(session=session, actor=actor, query=query)
 
 
-@router.post("/check-in", responses=_TRANSITION_RESPONSES)
+# Responses sharing a status code are merged by the docs; one example is shown per code.
+_GUEST_MEDIA_RESPONSES = {
+    **VALIDATION_EXCEPTION_DOC["BookingGuestNotInBookingException"],
+    **VALIDATION_EXCEPTION_DOC["GuestMediaNotUsableException"],
+}
+
+
+@router.post(
+    "/check-in",
+    responses={
+        **_TRANSITION_RESPONSES,
+        **_GUEST_MEDIA_RESPONSES,
+        **VALIDATION_EXCEPTION_DOC["BookingCheckInMediaMissingException"],
+    },
+)
 async def check_in_booking_route(
     session: SessionDep,
-    payload: BookingTransitionRequest,
+    payload: BookingCheckInRequest,
     actor: _BookingActorDep,
 ) -> BookingDetailResponse:
     """
-    Check in the guests of a confirmed booking, from its check-in date.
+    Check in the guests of a confirmed booking, from its check-in date. Every
+    guest needs a photo, and every guest with ID proof details an ID front
+    image (back optional), uploaded first through `/media/upload`.
     """
     return check_in_booking(session=session, actor=actor, payload=payload)
+
+
+@router.post(
+    "/guest-media/replace",
+    responses={
+        **_FOUND_RESPONSES,
+        **_GUEST_MEDIA_RESPONSES,
+        **VALIDATION_EXCEPTION_DOC["GuestMediaChangeNotAllowedException"],
+    },
+)
+async def replace_guest_media_route(
+    session: SessionDep,
+    payload: GuestMediaReplaceRequest,
+    actor: _BookingActorDep,
+) -> BookingDetailResponse:
+    """
+    Replace (or add) a guest's photo, ID front or ID back with a file
+    uploaded through `/media/upload`, while the booking is checked in. The
+    previous file is kept as history.
+    """
+    return replace_guest_media(session=session, actor=actor, payload=payload)
 
 
 @router.post("/check-out", responses=_TRANSITION_RESPONSES)

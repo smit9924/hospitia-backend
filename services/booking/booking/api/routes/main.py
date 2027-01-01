@@ -4,6 +4,7 @@ from booking.api.routes import (
     booking,
     country,
     currency_unit,
+    media,
     organization,
     organization_type,
     room,
@@ -22,6 +23,7 @@ api_router.include_router(room_amenity.router, prefix="/room-amenity")
 api_router.include_router(room_type.router, prefix="/room-type")
 api_router.include_router(room.router, prefix="/room")
 api_router.include_router(booking.router, prefix="/booking")
+api_router.include_router(media.router, prefix="/media")
 
 
 # if settings.ENVIRONMENT == "local":

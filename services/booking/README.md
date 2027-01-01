@@ -57,7 +57,9 @@ managers work in their active organization; admins pass `organizationGuid`.
 | `GET` | `/booking` | Admin, Owner, Manager | Paginated listing: search (reference, primary guest name/contact number, room number), status and stay-date filters. ID numbers are masked. |
 | `GET` | `/booking/detail` | Admin, Owner, Manager | One booking with its guests (full ID numbers) and status history. |
 | `GET` | `/booking/available-rooms` | Admin, Owner, Manager | Available rooms free for a stay, with capacity and nightly cost. |
-| `POST` | `/booking/check-in`, `/booking/check-out`, `/booking/cancel` | Admin, Owner, Manager | Lifecycle: confirmed → checked in → checked out, or confirmed → cancelled. |
+| `POST` | `/booking/check-in` | Admin, Owner, Manager | Check in with the guests' photos and ID images (`media`), see [Guest photos and ID images](#guest-photos-and-id-images). |
+| `POST` | `/booking/check-out`, `/booking/cancel` | Admin, Owner, Manager | Lifecycle: confirmed → checked in → checked out, or confirmed → cancelled. |
+| `POST` | `/booking/guest-media/replace` | Admin, Owner, Manager | Replace or add a guest's photo, ID front or ID back while the booking is checked in. |
 | `GET` | `/booking/today-summary` | Owner, Manager | Arrivals, departures and in-house counts for the dashboard. |
 | `GET` | `/room/floor-overview?onDate=` | Owner, Manager | Each room also carries the booking occupying it that day. |
 
@@ -170,3 +172,55 @@ on it (optionally only under `prod/booking/*`).
 
 Messages never contain bucket names, paths or the base path; details are logged.
 Credentials and presigned URLs are never logged.
+
+## Media library
+
+The media module stores files such as guest photos and ID images. It is
+independent of bookings: features upload files here, then link them to
+their own records.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/media/upload` | Admin, Owner, Manager | Multipart `file`, `category` (`guest_photo`, `id_proof`), `source` (`camera`, `upload`); admins also send `organizationGuid`. Stores the file as `pending` media. |
+| `GET` | `/media/content?guid=&download=` | Admin, Owner, Manager | Streams an `active` or `replaced` file of the caller's organization (admins: any). `download=true` sends it as an attachment with its original name. Never cached. |
+
+- **Table `media_library`:** GUID (also the object name in storage), organization,
+  storage key (`guest-media/<organization guid>/<media guid>.<ext>`, never sent to
+  clients), original file name, extension, content type, size, SHA-256, category,
+  source, status (`pending` → `active` → `replaced`/`deleted`), soft-delete and audit fields.
+- **File types are detected from the content** (JPEG, PNG, WebP, PDF signatures),
+  never from the name or the declared type. Guest photos: JPEG, PNG or WebP.
+  ID proofs: those or PDF. At most 5 MB (`MEDIA_MAX_FILE_SIZE_BYTES`).
+- **Never exposed by URL:** no presigned links are made for media, and in
+  development `files.localhost` refuses the `guest-media/` folder. Pending and
+  deleted files can't be read.
+- The pure rules live in `media_rules`; `media_service` stores and reads files.
+
+### Guest photos and ID images
+
+`guest_media_mappings` links a guest to its photo, ID front and ID back
+(`media_type`); one current file per guest and type, replaced files keep their
+mapping with `is_current` false. The booking is reached through the guest.
+
+1. The client uploads each file through `/media/upload` (it stays `pending`).
+2. `POST /booking/check-in` sends `media: [{guestGuid, mediaType, mediaGuid}]`.
+   Every guest needs a photo; every guest with ID proof details needs an ID front
+   (back optional). The files are linked and the booking is checked in together,
+   all or nothing.
+3. While the booking is checked in, `/booking/guest-media/replace` swaps a file;
+   the old one is marked `replaced` and kept.
+4. Booking details list each guest's current `media` (no URLs); clients read a
+   file through `/media/content`.
+5. Removing a guest from a booking deletes its mappings and soft-deletes its files.
+
+| Exception | Code | HTTP |
+|---|---|---|
+| `MediaFileTooLargeException` | `MEDIA_FILE_TOO_LARGE` (2064) | 413 |
+| `MediaFileTypeNotAllowedException` | `MEDIA_FILE_TYPE_NOT_ALLOWED` (2065) | 415 |
+| `MediaFileEmptyException` | `MEDIA_FILE_EMPTY` (2066) | 400 |
+| `MediaNotFoundException` | `MEDIA_NOT_FOUND` (2067) | 404 |
+| `BookingCheckInMediaMissingException` | `BOOKING_CHECK_IN_MEDIA_MISSING` (2068) | 400 |
+| `GuestMediaNotUsableException` | `GUEST_MEDIA_NOT_USABLE` (2069) | 409 |
+| `BookingGuestNotInBookingException` | `BOOKING_GUEST_NOT_IN_BOOKING` (2070) | 400 |
+| `GuestMediaChangeNotAllowedException` | `GUEST_MEDIA_CHANGE_NOT_ALLOWED` (2071) | 409 |
+| `MediaOrganizationRequiredException` | `MEDIA_ORGANIZATION_REQUIRED` (2072) | 400 |

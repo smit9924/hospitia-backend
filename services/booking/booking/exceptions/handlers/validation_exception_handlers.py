@@ -4,12 +4,14 @@ from fastapi.responses import JSONResponse
 from booking.exceptions.definitions.validation_exceptions import (
     ActiveOrganizationRequiredException,
     BookingCheckedInStayLockedException,
+    BookingCheckInMediaMissingException,
     BookingCheckInTooEarlyException,
     BookingCheckInTooFarAheadException,
     BookingCheckOutTooEarlyException,
     BookingCompletedStayNotEndedException,
     BookingGuestCapacityExceededException,
     BookingGuestIdProofMissingException,
+    BookingGuestNotInBookingException,
     BookingInvalidDatesException,
     BookingInvalidStatusTransitionException,
     BookingNotEditableException,
@@ -28,6 +30,8 @@ from booking.exceptions.definitions.validation_exceptions import (
     CurrencyUnitAlreadyExistsException,
     CurrencyUnitInUseException,
     CurrencyUnitNumericCodeAlreadyExistsException,
+    GuestMediaChangeNotAllowedException,
+    GuestMediaNotUsableException,
     OrganizationHasActiveDependenciesException,
     OrganizationHasActiveRoomsException,
     OrganizationHasActiveRoomTypesException,
@@ -1554,5 +1558,149 @@ def contact_number_invalid_length_exception_handler(
 
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def booking_check_in_media_missing_exception_handler(
+    _request: Request,
+    exc: BookingCheckInMediaMissingException,
+) -> JSONResponse:
+    """
+    Handle booking check in media missing exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a check-in does not include a guest photo for every guest and an ID front image for every guest with ID proof details.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingCheckInMediaMissingException
+        Exception containing the error code and user-facing message.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def guest_media_not_usable_exception_handler(
+    _request: Request,
+    exc: GuestMediaNotUsableException,
+) -> JSONResponse:
+    """
+    Handle guest media not usable exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a media file sent for a guest is unknown, already in use, from another organization, of the wrong category, or listed twice.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : GuestMediaNotUsableException
+        Exception containing the error code and user-facing message.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=response.model_dump(),
+    )
+
+
+def booking_guest_not_in_booking_exception_handler(
+    _request: Request,
+    exc: BookingGuestNotInBookingException,
+) -> JSONResponse:
+    """
+    Handle booking guest not in booking exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a guest GUID sent with a booking action is not a guest of that booking.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : BookingGuestNotInBookingException
+        Exception containing the error code and user-facing message.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 400 Bad Request response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=response.model_dump(),
+    )
+
+
+def guest_media_change_not_allowed_exception_handler(
+    _request: Request,
+    exc: GuestMediaChangeNotAllowedException,
+) -> JSONResponse:
+    """
+    Handle guest media change not allowed exceptions.
+
+    Description
+    -----------
+    Generates a standardized API error response. Used when a guest's photo or ID image is replaced on a booking that is not checked in.
+
+    Parameters
+    ----------
+    _request : Request
+        The incoming FastAPI request object.
+    exc : GuestMediaChangeNotAllowedException
+        Exception containing the error code and user-facing message.
+
+    Returns
+    -------
+    JSONResponse
+        HTTP 409 Conflict response with a structured error payload.
+    """
+
+    response = ApiErrorResponse(
+        metadata=None,
+        errorCode=exc.errorCode,
+        message=exc.message,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
         content=response.model_dump(),
     )
