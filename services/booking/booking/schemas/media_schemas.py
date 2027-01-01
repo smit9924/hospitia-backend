@@ -11,6 +11,21 @@ class MediaUploadResponse(BaseSchema):
 
     No storage key, path or URL is ever returned: the file is read only
     through the authorized media content endpoint.
+
+    Attributes
+    ----------
+    guid : UUID
+        GUID of the uploaded file, used to link it to a record.
+    original_file_name : str
+        File name as uploaded by the user.
+    file_extension : str
+        Extension matching the detected content type, e.g. "jpg".
+    content_type : str
+        MIME type detected from the file's content, e.g. "image/jpeg".
+    size_bytes : int
+        Size of the stored file in bytes.
+    status : MediaStatus
+        Lifecycle status; always `pending` right after upload.
     """
 
     guid: UUID

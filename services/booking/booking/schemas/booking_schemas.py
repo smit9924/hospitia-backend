@@ -207,6 +207,15 @@ class GuestMediaInput(BaseSchema):
     """
     A file uploaded through the media library, to link to a guest as their
     photo, ID front or ID back.
+
+    Attributes
+    ----------
+    guest_guid : UUID
+        GUID of the booking guest the file belongs to.
+    media_type : GuestMediaType
+        Role of the file for the guest: photo, ID front or ID back.
+    media_guid : UUID
+        GUID of the pending file returned by the media upload endpoint.
     """
 
     guest_guid: UUID
@@ -221,6 +230,14 @@ class BookingCheckInRequest(BaseSchema):
     `media` links the uploaded guest photos and ID images to the guests: a
     photo for every guest, and an ID front image (back optional) for every
     guest with ID proof details.
+
+    Attributes
+    ----------
+    guid : UUID
+        GUID of the booking to check in.
+    media : list[GuestMediaInput]
+        Files to link to the booking's guests, at most one per guest and
+        media type. Empty by default.
     """
 
     guid: UUID
@@ -232,6 +249,17 @@ class GuestMediaReplaceRequest(GuestMediaInput):
     Request payload for replacing (or adding) the photo, ID front or ID back
     of a guest of the checked-in booking identified by `guid`, with a newly
     uploaded file.
+
+    Attributes
+    ----------
+    guid : UUID
+        GUID of the checked-in booking the guest belongs to.
+    guest_guid : UUID
+        GUID of the guest whose file is replaced or added.
+    media_type : GuestMediaType
+        Which file to replace or add: photo, ID front or ID back.
+    media_guid : UUID
+        GUID of the newly uploaded, still pending file.
     """
 
     guid: UUID
@@ -273,6 +301,23 @@ class GuestMediaResponse(BaseSchema):
     """
     A guest's current photo or ID image. The file itself is read only through
     the authorized media content endpoint, using `guid`; no URL is given.
+
+    Attributes
+    ----------
+    guid : UUID
+        GUID of the media file, used to read its content.
+    media_type : GuestMediaType
+        Role of the file for the guest: photo, ID front or ID back.
+    original_file_name : str
+        File name as uploaded by the user, shown and used for downloads.
+    content_type : str
+        MIME type detected from the file's content, e.g. "image/jpeg".
+    size_bytes : int
+        Size of the stored file in bytes.
+    uploaded_at : datetime
+        When the file was uploaded.
+    uploaded_by : UserReference | None
+        User who uploaded the file; null only for files added by the system.
     """
 
     guid: UUID
