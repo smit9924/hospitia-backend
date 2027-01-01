@@ -25,7 +25,8 @@ class MediaUploadResponse(BaseSchema):
     size_bytes : int
         Size of the stored file in bytes.
     status : MediaStatus
-        Lifecycle status; always `pending` right after upload.
+        Status of the file in its organization; always `pending` right after
+        upload.
     """
 
     guid: UUID

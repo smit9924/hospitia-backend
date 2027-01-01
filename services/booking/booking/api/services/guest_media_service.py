@@ -28,7 +28,7 @@ from booking.api.services.media_service import (
 )
 from booking.database.models.guest_detail import GuestDetail
 from booking.database.models.guest_media_mapping import GuestMediaMapping
-from booking.database.models.media_library import MediaLibrary
+from booking.database.models.organization_media_mapping import OrganizationMediaMapping
 from booking.exceptions.definitions.validation_exceptions import (
     BookingCheckInMediaMissingException,
     BookingGuestNotInBookingException,
@@ -47,8 +47,13 @@ def _has_id_proof(guest: GuestDetail) -> bool:
     return guest.id_proof_type is not None and guest.id_proof_number is not None
 
 
-def _ensure_media_fits_guest(*, guest: GuestDetail, media_type: GuestMediaType, media: MediaLibrary) -> None:
-    """Check that a file can be the guest's photo, ID front or ID back.
+def _ensure_media_fits_guest(
+    *,
+    guest: GuestDetail,
+    media_type: GuestMediaType,
+    organization_media: OrganizationMediaMapping,
+) -> None:
+    """Check that an organization's file can be the guest's photo, ID front or ID back.
 
     Raises
     ------
@@ -58,24 +63,31 @@ def _ensure_media_fits_guest(*, guest: GuestDetail, media_type: GuestMediaType, 
     """
     if media_type not in booking_rules_service.allowed_guest_media_types(has_id_proof=_has_id_proof(guest)):
         raise GuestMediaNotUsableException(message="ID images need the guest's ID proof details.")
-    if media.category != booking_rules_service.GUEST_MEDIA_CATEGORIES[media_type]:
+    if organization_media.category != booking_rules_service.GUEST_MEDIA_CATEGORIES[media_type]:
         raise GuestMediaNotUsableException(message="The file was uploaded for another purpose.")
 
 
-def _link(*, session: Session, guest: GuestDetail, media_type: GuestMediaType, media: MediaLibrary, actor_id: int) -> None:
-    """Stage a new current mapping for the guest and mark its file as in use."""
+def _link(
+    *,
+    session: Session,
+    guest: GuestDetail,
+    media_type: GuestMediaType,
+    organization_media: OrganizationMediaMapping,
+    actor_id: int,
+) -> None:
+    """Stage a new current mapping for the guest and mark the organization's file as in use."""
     stage_guest_media(
         session=session,
         mapping=GuestMediaMapping(
             guest_id=guest.id,  # type: ignore[arg-type]
-            media_id=media.id,  # type: ignore[arg-type]
+            media_id=organization_media.media_id,
             media_type=media_type,
             is_current=True,
             created_by=actor_id,  # type: ignore[call-arg]
             updated_by=actor_id,  # type: ignore[call-arg]
         ),
     )
-    activate_media(session=session, media=media, actor_id=actor_id)
+    activate_media(session=session, mapping=organization_media, actor_id=actor_id)
 
 
 def bind_check_in_media(
@@ -123,16 +135,16 @@ def bind_check_in_media(
 
     guests_by_guid = {guest.guid: guest for guest in guests}
     pending_media = get_pending_media(session=session, guids=media_guids, organization_id=organization_id)
-    resolved: list[tuple[GuestDetail, GuestMediaType, MediaLibrary]] = []
+    resolved: list[tuple[GuestDetail, GuestMediaType, OrganizationMediaMapping]] = []
     for item in media_inputs:
         guest = guests_by_guid.get(item.guest_guid)
         if guest is None:
             raise BookingGuestNotInBookingException()
-        media = pending_media.get(item.media_guid)
-        if media is None:
+        organization_media = pending_media.get(item.media_guid)
+        if organization_media is None:
             raise GuestMediaNotUsableException()
-        _ensure_media_fits_guest(guest=guest, media_type=item.media_type, media=media)
-        resolved.append((guest, item.media_type, media))
+        _ensure_media_fits_guest(guest=guest, media_type=item.media_type, organization_media=organization_media)
+        resolved.append((guest, item.media_type, organization_media))
 
     sent_types: dict[UUID, set[GuestMediaType]] = {}
     for guest, media_type, _ in resolved:
@@ -142,8 +154,14 @@ def bind_check_in_media(
         if not required <= sent_types.get(guest.guid, set()):  # type: ignore[arg-type]
             raise BookingCheckInMediaMissingException()
 
-    for guest, media_type, media in resolved:
-        _link(session=session, guest=guest, media_type=media_type, media=media, actor_id=actor_id)
+    for guest, media_type, organization_media in resolved:
+        _link(
+            session=session,
+            guest=guest,
+            media_type=media_type,
+            organization_media=organization_media,
+            actor_id=actor_id,
+        )
 
 
 def replace_guest_media_file(
@@ -180,40 +198,68 @@ def replace_guest_media_file(
         If the file is unknown, not pending, of another organization or
         category, or the guest can't have this media type.
     """
-    media = get_pending_media(session=session, guids=[media_guid], organization_id=organization_id).get(media_guid)
-    if media is None:
+    organization_media = get_pending_media(session=session, guids=[media_guid], organization_id=organization_id).get(
+        media_guid
+    )
+    if organization_media is None:
         raise GuestMediaNotUsableException()
-    _ensure_media_fits_guest(guest=guest, media_type=media_type, media=media)
+    _ensure_media_fits_guest(guest=guest, media_type=media_type, organization_media=organization_media)
 
     current = get_current_guest_media(session=session, guest_id=guest.id, media_type=media_type)  # type: ignore[arg-type]
     if current is not None:
         current.is_current = False
         current.updated_by = actor_id
         stage_guest_media(session=session, mapping=current)
-        retire_media(session=session, media=current.media, status=MediaStatus.REPLACED, actor_id=actor_id)
+        retire_media(
+            session=session,
+            organization_id=organization_id,
+            media=current.media,
+            status=MediaStatus.REPLACED,
+            actor_id=actor_id,
+        )
         # Retire the old mapping first: only one current file per guest and type.
         session.flush()
-    _link(session=session, guest=guest, media_type=media_type, media=media, actor_id=actor_id)
+    _link(
+        session=session,
+        guest=guest,
+        media_type=media_type,
+        organization_media=organization_media,
+        actor_id=actor_id,
+    )
 
 
-def release_guest_media(*, session: Session, guest_ids: Sequence[int], actor_id: int) -> None:
+def release_guest_media(
+    *,
+    session: Session,
+    organization_id: int,
+    guest_ids: Sequence[int],
+    actor_id: int,
+) -> None:
     """Stage the removal of guests' media links before the guests are deleted.
 
     The mappings are deleted (a guest row can't be deleted while mapped) and
-    the files are soft-deleted; the stored objects are kept.
+    the organization's use of each file is marked `deleted` (see
+    `retire_media`); the stored objects are kept.
 
     Parameters
     ----------
     session : Session
         Active database session; the caller commits.
+    organization_id : int
+        The booking's organization.
     guest_ids : Sequence[int]
         Internal IDs of the guests being removed.
     actor_id : int
         Internal ID of the user making the change.
     """
     for mapping in list_all_guest_media(session=session, guest_ids=guest_ids):
-        if mapping.media.status != MediaStatus.DELETED:
-            retire_media(session=session, media=mapping.media, status=MediaStatus.DELETED, actor_id=actor_id)
+        retire_media(
+            session=session,
+            organization_id=organization_id,
+            media=mapping.media,
+            status=MediaStatus.DELETED,
+            actor_id=actor_id,
+        )
         delete_guest_media(session=session, mapping=mapping)
     session.flush()
 

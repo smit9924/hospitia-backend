@@ -13,6 +13,7 @@ from .guest_detail import *  # noqa: F403
 from .guest_media_mapping import *  # noqa: F403
 from .media_library import *  # noqa: F403
 from .organization import *  # noqa: F403
+from .organization_media_mapping import *  # noqa: F403
 from .organization_type import *  # noqa: F403
 from .organization_user_mapping import *  # noqa: F403
 from .room import *  # noqa: F403

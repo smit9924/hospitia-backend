@@ -1,6 +1,10 @@
 """
 Media library: stores files (guest photos, ID images, ...) and serves them
-only to authorized staff of the file's organization.
+only to authorized staff of an organization that uses the file.
+
+A file's own facts live in `media_library`; the organization that uses it,
+what for (category) and its lifecycle (status) live in
+`organization_media_mappings`. An upload creates both.
 
 The module is independent of bookings: other features upload files here,
 then link them to their own records (for example `guest_media_mappings`)
@@ -19,11 +23,13 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from booking.api.repositories.media_repository import (
-    add_media,
-    get_media_by_guid,
-    get_media_by_guids,
-    stage_media,
+from booking.api.repositories.media_repository import get_media_by_guid, stage_media
+from booking.api.repositories.organization_media_repository import (
+    add_organization_media,
+    get_organization_media,
+    get_organization_media_by_media_guids,
+    list_media_organizations,
+    stage_organization_media,
 )
 from booking.api.services import media_rules
 from booking.api.services.organization_service import (
@@ -31,6 +37,7 @@ from booking.api.services.organization_service import (
     get_member_active_organization_id,
 )
 from booking.database.models.media_library import MediaLibrary
+from booking.database.models.organization_media_mapping import OrganizationMediaMapping
 from booking.exceptions.definitions.media_exceptions import (
     MediaNotFoundException,
     MediaOrganizationRequiredException,
@@ -89,11 +96,12 @@ def upload_media(
     source: MediaSource,
     organization_guid: UUID | None,
 ) -> MediaUploadResponse:
-    """Validate and store an uploaded file as `pending` media.
+    """Validate and store an uploaded file as `pending` media of an organization.
 
     The type is detected from the content, never from the name or the
-    declared content type. The file is stored under its media GUID; if the
-    database insert fails, the stored file is removed again.
+    declared content type. The file is stored under its media GUID, and the
+    file row and its organization mapping are saved together; if that fails,
+    the stored file is removed again.
 
     Parameters
     ----------
@@ -141,7 +149,6 @@ def upload_media(
 
     media = MediaLibrary(
         guid=media_guid,
-        organization_id=organization_id,
         storage_key=storage_key,
         original_file_name=media_rules.build_original_file_name(
             uploaded_name=uploaded_name, category=category, source=source, file_type=file_type
@@ -150,39 +157,61 @@ def upload_media(
         content_type=file_type.content_type,
         size_bytes=len(content),
         checksum_sha256=hashlib.sha256(content).hexdigest(),
-        category=category,
         source=source,
+        created_by=actor.user_id,  # type: ignore[call-arg]
+        updated_by=actor.user_id,  # type: ignore[call-arg]
+    )
+    mapping = OrganizationMediaMapping(
+        organization_id=organization_id,
+        category=category,
         status=MediaStatus.PENDING,
         created_by=actor.user_id,  # type: ignore[call-arg]
         updated_by=actor.user_id,  # type: ignore[call-arg]
     )
     try:
-        media = add_media(session=session, media=media)
+        mapping = add_organization_media(session=session, media=media, mapping=mapping)
     except Exception:
         session.rollback()
         storage.delete(storage_key)
         raise
 
     log.info("Media uploaded guid=%s category=%s source=%s", media.guid, category.value, source.value)
-    return MediaUploadResponse.model_validate(media, from_attributes=True)
+    return MediaUploadResponse(
+        guid=mapping.media.guid,  # type: ignore[arg-type]
+        original_file_name=mapping.media.original_file_name,
+        file_extension=mapping.media.file_extension,
+        content_type=mapping.media.content_type,
+        size_bytes=mapping.media.size_bytes,
+        status=mapping.status,
+    )
 
 
 def get_readable_media(*, session: Session, actor: OrganizationScopedActor, guid: UUID) -> MediaLibrary:
     """Fetch a media file the actor may read.
 
-    Admins read any organization's files; owners and managers only their
-    active organization's. Pending and deleted files are never readable.
+    A file is readable through an organization mapping in a readable status
+    (active or replaced). Admins read through any organization's mapping;
+    owners and managers only through their active organization's. Pending
+    and deleted files are never readable.
 
     Raises
     ------
     MediaNotFoundException
-        If the media does not exist, is not readable in its status, or
-        belongs to another organization.
+        If the media does not exist, is soft-deleted, or has no readable
+        mapping the actor may use.
     """
     media = get_media_by_guid(session=session, guid=guid)
-    if media is None or media.status not in _READABLE_STATUSES:
+    if media is None or media.deleted_at is not None:
         raise MediaNotFoundException()
-    if not actor.is_admin and media.organization_id != get_member_active_organization_id(actor):
+    readable_organization_ids = {
+        mapping.organization_id
+        for mapping in list_media_organizations(session=session, media_id=media.id)  # type: ignore[arg-type]
+        if mapping.status in _READABLE_STATUSES
+    }
+    if actor.is_admin:
+        if not readable_organization_ids:
+            raise MediaNotFoundException()
+    elif get_member_active_organization_id(actor) not in readable_organization_ids:
         raise MediaNotFoundException()
     log.info("Media read guid=%s actor_id=%s", media.guid, actor.user_id)
     return media
@@ -206,57 +235,96 @@ def get_pending_media(
     session: Session,
     guids: Sequence[UUID],
     organization_id: int,
-) -> dict[UUID, MediaLibrary]:
-    """Fetch pending media of an organization, for a feature about to link it.
+) -> dict[UUID, OrganizationMediaMapping]:
+    """Fetch an organization's pending media, for a feature about to link it.
 
     Parameters
     ----------
     session : Session
         Active database session.
     guids : Sequence[UUID]
-        GUIDs sent by the client.
+        Media GUIDs sent by the client.
     organization_id : int
-        Organization the files must belong to.
+        Organization the files must be pending in.
 
     Returns
     -------
-    dict[UUID, MediaLibrary]
-        The pending media of the organization, keyed by GUID. Unknown,
-        already used and other organizations' GUIDs are absent.
+    dict[UUID, OrganizationMediaMapping]
+        The organization's pending mappings (with their media loaded), keyed
+        by media GUID. Unknown, soft-deleted, already used and other
+        organizations' GUIDs are absent.
     """
-    found = get_media_by_guids(session=session, guids=guids)
+    found = get_organization_media_by_media_guids(
+        session=session, organization_id=organization_id, media_guids=guids
+    )
     return {
-        guid: media
-        for guid, media in found.items()
-        if media.status == MediaStatus.PENDING and media.organization_id == organization_id
+        guid: mapping
+        for guid, mapping in found.items()
+        if mapping.status == MediaStatus.PENDING and mapping.media.deleted_at is None
     }
 
 
-def activate_media(*, session: Session, media: MediaLibrary, actor_id: int) -> None:
-    """Stage a pending media file as in use (`active`); the caller commits."""
-    media.status = MediaStatus.ACTIVE
-    media.updated_by = actor_id
-    stage_media(session=session, media=media)
+def activate_media(*, session: Session, mapping: OrganizationMediaMapping, actor_id: int) -> None:
+    """Stage an organization's pending media file as in use (`active`); the caller commits."""
+    mapping.status = MediaStatus.ACTIVE
+    mapping.updated_by = actor_id
+    stage_organization_media(session=session, mapping=mapping)
 
 
-def retire_media(*, session: Session, media: MediaLibrary, status: MediaStatus, actor_id: int) -> None:
-    """Stage a media file as `replaced` or soft-`deleted`; the caller commits.
+def retire_media(
+    *,
+    session: Session,
+    organization_id: int,
+    media: MediaLibrary,
+    status: MediaStatus,
+    actor_id: int,
+) -> None:
+    """Stage an organization's media file as `replaced` or `deleted`; the caller commits.
 
-    The stored object is kept in both cases.
+    When no organization uses the file any more (all its mappings are
+    deleted), the file itself is soft-deleted. The stored object is kept in
+    every case.
+
+    Parameters
+    ----------
+    session : Session
+        Active database session; the caller commits.
+    organization_id : int
+        The organization that stops using the file.
+    media : MediaLibrary
+        The file.
+    status : MediaStatus
+        `replaced` or `deleted`.
+    actor_id : int
+        Internal ID of the user making the change.
 
     Raises
     ------
     ValueError
-        If `status` is not `replaced` or `deleted`.
+        If `status` is not `replaced` or `deleted`, or the organization has
+        no mapping to the file.
     """
     if status not in (MediaStatus.REPLACED, MediaStatus.DELETED):
         raise ValueError(f"Media can't be retired as {status}.")
-    media.status = status
-    media.updated_by = actor_id
-    if status == MediaStatus.DELETED:
+    mapping = get_organization_media(session=session, organization_id=organization_id, media_id=media.id)  # type: ignore[arg-type]
+    if mapping is None:
+        raise ValueError(f"Organization {organization_id} has no mapping to media {media.guid}.")
+    mapping.status = status
+    mapping.updated_by = actor_id
+    stage_organization_media(session=session, mapping=mapping)
+
+    if status != MediaStatus.DELETED:
+        return
+    still_used = any(
+        other.status != MediaStatus.DELETED
+        for other in list_media_organizations(session=session, media_id=media.id)  # type: ignore[arg-type]
+        if other.id != mapping.id
+    )
+    if not still_used:
         media.deleted_at = datetime.now(UTC)
         media.deleted_by = actor_id
-    stage_media(session=session, media=media)
+        media.updated_by = actor_id
+        stage_media(session=session, media=media)
 
 
 __all__ = [

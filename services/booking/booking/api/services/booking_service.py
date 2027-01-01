@@ -693,7 +693,12 @@ def _release_media_of_removed_guests(
         for mapping in list_booking_guests(session=session, booking_ids=[booking.id])  # type: ignore[list-item]
         if mapping.guest.guid not in kept_guids
     ]
-    release_guest_media(session=session, guest_ids=removed_guest_ids, actor_id=actor_id)
+    release_guest_media(
+        session=session,
+        organization_id=booking.organization_id,
+        guest_ids=removed_guest_ids,
+        actor_id=actor_id,
+    )
 
 
 def replace_guest_media(

@@ -281,7 +281,7 @@ class BookingAction(StrEnum):
 class MediaCategory(StrEnum):
     """
     What a stored media file is for; decides which file types an upload may
-    have. Stored as text in `media_library.category`.
+    have. Stored as text in `organization_media_mappings.category`.
 
     Attributes
     ----------
@@ -313,7 +313,8 @@ class MediaSource(StrEnum):
 
 class MediaStatus(StrEnum):
     """
-    Lifecycle of a media file. Stored as text in `media_library.status`.
+    Lifecycle of a media file in an organization. Stored as text in
+    `organization_media_mappings.status`.
 
     Attributes
     ----------
